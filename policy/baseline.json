@@ -1,0 +1,64 @@
+{
+    "schema_version": "1.0",
+    "policy_id": "KJK-CA-POLICY-001",
+    "policy_version": "1.0.0",
+    "effective_date": "2026-12-15",
+    "owner": "Person A - Hasheemi",
+    "rules": [
+        {
+            "rule_id": "SSH-001",
+            "title": "Root SSH login disabled",
+            "description": "PermitRootLogin efektif harus bernilai no.",
+            "category": "ssh",
+            "severity": "critical",
+            "weight": 10,
+            "check_type": "equals",
+            "target": "sshd.effective.permitrootlogin",
+            "expected": "no",
+            "remediation_ref": "FIX-SSH-001",
+            "enabled": true
+        },
+        {
+            "rule_id": "SSH-002",
+            "title": "Password authentication disabled",
+            "description": "PasswordAuthentication dan KbdInteractiveAuthentication efektif harus no.",
+            "category": "ssh",
+            "severity": "critical",
+            "weight": 10,
+            "check_type": "all_equals",
+            "targets": [
+                "sshd.effective.passwordauthentication",
+                "sshd.effective.kbdinteractiveauthentication"
+            ],
+            "expected": "no",
+            "remediation_ref": "FIX-SSH-002",
+            "enabled": true
+        },
+        {
+            "rule_id": "SUDO-001",
+            "title": "Sudo privileges restricted to registered administrators",
+            "description": "User dengan sudo penuh harus tepat sama dengan daftar administrator terdaftar.",
+            "category": "sudo",
+            "severity": "high",
+            "weight": 7,
+            "check_type": "set_equals",
+            "target": "sudo.full_access_users",
+            "expected": ["admin"],
+            "remediation_ref": "FIX-SUDO-001",
+            "enabled": true
+        },
+        {
+            "rule_id": "PORT-001",
+            "title": "Open TCP ports match allowlist",
+            "description": "Seluruh TCP listening socket non-loopback harus subset dari port yang diizinkan.",
+            "category": "network",
+            "severity": "high",
+            "weight": 7,
+            "check_type": "subset_of",
+            "target": "ports.listening_tcp",
+            "expected": [22],
+            "remediation_ref": "FIX-PORT-001",
+            "enabled": true
+        }
+    ]
+}
