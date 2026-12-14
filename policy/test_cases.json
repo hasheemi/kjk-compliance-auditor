@@ -1,0 +1,279 @@
+{
+    "schema_version": "1.0",
+    "cases": [
+        {
+            "case_id": "TC-01",
+            "name": "fully compliant",
+            "facts": {
+                "sshd": {
+                    "effective": {
+                        "permitrootlogin": "no",
+                        "passwordauthentication": "no",
+                        "kbdinteractiveauthentication": "no"
+                    }
+                },
+                "sudo": {
+                    "files": {
+                        "/etc/sudoers": "%sudo ALL=(ALL:ALL) ALL\n@includedir /etc/sudoers.d\n",
+                        "/etc/sudoers.d/compliance-auditor": "auditor ALL=(root) NOPASSWD: /usr/local/sbin/compliance-collect\n"
+                    },
+                    "groups": {
+                        "sudo": ["admin"]
+                    }
+                },
+                "ports": {
+                    "listening_tcp": [{ "address": "0.0.0.0", "port": 22, "process": "sshd" }]
+                },
+                "errors": []
+            },
+            "expected_status": {
+                "SSH-001": "PASS",
+                "SSH-002": "PASS",
+                "SUDO-001": "PASS",
+                "PORT-001": "PASS"
+            },
+            "expected_classification": "compliant",
+            "expected_weighted_score": 100.0
+        },
+        {
+            "case_id": "TC-02",
+            "name": "root login enabled",
+            "facts": {
+                "sshd": {
+                    "effective": {
+                        "permitrootlogin": "yes",
+                        "passwordauthentication": "no",
+                        "kbdinteractiveauthentication": "no"
+                    }
+                },
+                "sudo": {
+                    "files": {
+                        "/etc/sudoers": "%sudo ALL=(ALL:ALL) ALL\n@includedir /etc/sudoers.d\n",
+                        "/etc/sudoers.d/compliance-auditor": "auditor ALL=(root) NOPASSWD: /usr/local/sbin/compliance-collect\n"
+                    },
+                    "groups": {
+                        "sudo": ["admin"]
+                    }
+                },
+                "ports": {
+                    "listening_tcp": [{ "address": "0.0.0.0", "port": 22, "process": "sshd" }]
+                },
+                "errors": []
+            },
+            "expected_status": {
+                "SSH-001": "FAIL",
+                "SSH-002": "PASS",
+                "SUDO-001": "PASS",
+                "PORT-001": "PASS"
+            },
+            "expected_classification": "partially_compliant",
+            "expected_weighted_score": 70.59
+        },
+        {
+            "case_id": "TC-03",
+            "name": "password authentication enabled",
+            "facts": {
+                "sshd": {
+                    "effective": {
+                        "permitrootlogin": "no",
+                        "passwordauthentication": "yes",
+                        "kbdinteractiveauthentication": "yes"
+                    }
+                },
+                "sudo": {
+                    "files": {
+                        "/etc/sudoers": "%sudo ALL=(ALL:ALL) ALL\n@includedir /etc/sudoers.d\n",
+                        "/etc/sudoers.d/compliance-auditor": "auditor ALL=(root) NOPASSWD: /usr/local/sbin/compliance-collect\n"
+                    },
+                    "groups": {
+                        "sudo": ["admin"]
+                    }
+                },
+                "ports": {
+                    "listening_tcp": [{ "address": "0.0.0.0", "port": 22, "process": "sshd" }]
+                },
+                "errors": []
+            },
+            "expected_status": {
+                "SSH-001": "PASS",
+                "SSH-002": "FAIL",
+                "SUDO-001": "PASS",
+                "PORT-001": "PASS"
+            },
+            "expected_classification": "partially_compliant",
+            "expected_weighted_score": 70.59
+        },
+        {
+            "case_id": "TC-04",
+            "name": "excessive sudo privileges",
+            "facts": {
+                "sshd": {
+                    "effective": {
+                        "permitrootlogin": "no",
+                        "passwordauthentication": "no",
+                        "kbdinteractiveauthentication": "no"
+                    }
+                },
+                "sudo": {
+                    "files": {
+                        "/etc/sudoers": "%sudo ALL=(ALL:ALL) ALL\n@includedir /etc/sudoers.d\n",
+                        "/etc/sudoers.d/compliance-auditor": "auditor ALL=(root) NOPASSWD: /usr/local/sbin/compliance-collect\n"
+                    },
+                    "groups": {
+                        "sudo": ["admin", "developer"]
+                    }
+                },
+                "ports": {
+                    "listening_tcp": [{ "address": "0.0.0.0", "port": 22, "process": "sshd" }]
+                },
+                "errors": []
+            },
+            "expected_status": {
+                "SSH-001": "PASS",
+                "SSH-002": "PASS",
+                "SUDO-001": "FAIL",
+                "PORT-001": "PASS"
+            },
+            "expected_classification": "partially_compliant",
+            "expected_weighted_score": 79.41
+        },
+        {
+            "case_id": "TC-05",
+            "name": "unexpected listening port",
+            "facts": {
+                "sshd": {
+                    "effective": {
+                        "permitrootlogin": "no",
+                        "passwordauthentication": "no",
+                        "kbdinteractiveauthentication": "no"
+                    }
+                },
+                "sudo": {
+                    "files": {
+                        "/etc/sudoers": "%sudo ALL=(ALL:ALL) ALL\n@includedir /etc/sudoers.d\n",
+                        "/etc/sudoers.d/compliance-auditor": "auditor ALL=(root) NOPASSWD: /usr/local/sbin/compliance-collect\n"
+                    },
+                    "groups": {
+                        "sudo": ["admin"]
+                    }
+                },
+                "ports": {
+                    "listening_tcp": [
+                        { "address": "0.0.0.0", "port": 22, "process": "sshd" },
+                        { "address": "0.0.0.0", "port": 8080, "process": "python3" }
+                    ]
+                },
+                "errors": []
+            },
+            "expected_status": {
+                "SSH-001": "PASS",
+                "SSH-002": "PASS",
+                "SUDO-001": "PASS",
+                "PORT-001": "FAIL"
+            },
+            "expected_classification": "partially_compliant",
+            "expected_weighted_score": 79.41
+        },
+        {
+            "case_id": "TC-06",
+            "name": "loopback ports only",
+            "facts": {
+                "sshd": {
+                    "effective": {
+                        "permitrootlogin": "no",
+                        "passwordauthentication": "no",
+                        "kbdinteractiveauthentication": "no"
+                    }
+                },
+                "sudo": {
+                    "files": {
+                        "/etc/sudoers": "%sudo ALL=(ALL:ALL) ALL\n@includedir /etc/sudoers.d\n",
+                        "/etc/sudoers.d/compliance-auditor": "auditor ALL=(root) NOPASSWD: /usr/local/sbin/compliance-collect\n"
+                    },
+                    "groups": {
+                        "sudo": ["admin"]
+                    }
+                },
+                "ports": {
+                    "listening_tcp": [
+                        { "address": "0.0.0.0", "port": 22, "process": "sshd" },
+                        { "address": "127.0.0.1", "port": 8000, "process": "gunicorn" },
+                        { "address": "127.0.0.53", "port": 53, "process": "systemd-resolve" }
+                    ]
+                },
+                "errors": []
+            },
+            "expected_status": {
+                "SSH-001": "PASS",
+                "SSH-002": "PASS",
+                "SUDO-001": "PASS",
+                "PORT-001": "PASS"
+            },
+            "expected_classification": "compliant",
+            "expected_weighted_score": 100.0
+        },
+        {
+            "case_id": "TC-07",
+            "name": "collector error",
+            "facts": {
+                "sshd": {
+                    "effective": {}
+                },
+                "sudo": {
+                    "files": {},
+                    "groups": {}
+                },
+                "ports": {
+                    "listening_tcp": []
+                },
+                "errors": [
+                    { "step": "sshd", "message": "sshd -T failed" },
+                    { "step": "sudo", "message": "unable to read sudoers" },
+                    { "step": "ports", "message": "ss -ltnp failed" }
+                ]
+            },
+            "expected_status": {
+                "SSH-001": "ERROR",
+                "SSH-002": "ERROR",
+                "SUDO-001": "ERROR",
+                "PORT-001": "ERROR"
+            },
+            "expected_classification": "non_compliant",
+            "expected_weighted_score": 0.0
+        },
+        {
+            "case_id": "TC-08",
+            "name": "two critical failures",
+            "facts": {
+                "sshd": {
+                    "effective": {
+                        "permitrootlogin": "yes",
+                        "passwordauthentication": "yes",
+                        "kbdinteractiveauthentication": "yes"
+                    }
+                },
+                "sudo": {
+                    "files": {
+                        "/etc/sudoers": "%sudo ALL=(ALL:ALL) ALL\n@includedir /etc/sudoers.d\n",
+                        "/etc/sudoers.d/compliance-auditor": "auditor ALL=(root) NOPASSWD: /usr/local/sbin/compliance-collect\n"
+                    },
+                    "groups": {
+                        "sudo": ["admin"]
+                    }
+                },
+                "ports": {
+                    "listening_tcp": [{ "address": "0.0.0.0", "port": 22, "process": "sshd" }]
+                },
+                "errors": []
+            },
+            "expected_status": {
+                "SSH-001": "FAIL",
+                "SSH-002": "FAIL",
+                "SUDO-001": "PASS",
+                "PORT-001": "PASS"
+            },
+            "expected_classification": "non_compliant",
+            "expected_weighted_score": 41.18
+        }
+    ]
+}

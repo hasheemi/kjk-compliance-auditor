@@ -1,0 +1,11 @@
+[Unit]
+Description=Test listener on TCP 8080 (non-compliant profile)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -m http.server 8080 --bind 0.0.0.0
+Restart=no
+
+[Install]
+WantedBy=multi-user.target
