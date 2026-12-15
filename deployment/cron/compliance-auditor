@@ -1,0 +1,4 @@
+# Compliance Auditor - audit terjadwal (PRD 12.1); dipasang oleh monitoring/scheduler.py install --system
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+0 * * * * auditor /usr/bin/nice -n 10 /usr/bin/timeout 330 /opt/compliance-auditor/venv/bin/python /opt/compliance-auditor/monitoring/scheduler.py run-once >> /opt/compliance-auditor/logs/cron.log 2>&1
