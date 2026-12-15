@@ -6,7 +6,7 @@
 | Acuan | PRD Bagian 9.5 (FR-MON-01..10), 10.11-10.13, 12, 16.4, 17.2 (T-12..T-16) |
 | Folder | `monitoring/`, `contracts/` (3 schema), `deployment/cron/`, `tests/` |
 | Runtime | Python 3.10+ (VM: Ubuntu 22.04, Python 3.10.12), hanya stdlib; `jsonschema` dan `pytest` untuk test |
-| Status | Selesai dan teruji dengan fixture; belum diintegrasikan dengan checker (Rafi) dan `run_audit.py` (Viko) |
+| Status | Selesai dan teruji; sudah dipanggil oleh `integration/run_audit.py` (commit `f521404`) dan teruji end-to-end dengan checker asli secara lokal; belum dijalankan di VM |
 
 ## 1. Ringkasan
 
@@ -53,7 +53,7 @@ tests/
 ```text
 cron (auditor, tiap jam)
   └─ scheduler.py run-once            ambil lock data/state/pipeline.lock (non-blocking)
-       └─ integration/run_audit.py    (Viko)  env COMPLIANCE_PIPELINE_LOCK_HELD=1
+       └─ integration/run_audit.py    (orkestrator)  env COMPLIANCE_PIPELINE_LOCK_HELD=1
             ├─ checker   -> latest/compliance_results.json   (Rafi)
             ├─ scoring   -> latest/scoring_results.json      (Izhar)
             ├─ risk      -> latest/risk_priorities.json      (Izhar)
@@ -77,7 +77,7 @@ summary = process_audit(results, scoring=scoring, base_dir=data_dir, rebaseline=
 
 Alternatif lewat CLI: `python monitoring/monitor.py --results <file> [--scoring <file>] [--data-dir <dir>] [--rebaseline]` dengan exit code 0 (sukses), 1 (audit berisi ERROR), 2 (input tidak valid).
 
-Kesepakatan yang dibutuhkan dari Viko: `run_audit.py` **tidak** mengambil lock lagi jika `COMPLIANCE_PIPELINE_LOCK_HELD=1` (lihat Bagian 10, poin 1), dan `run_audit.py` menyerahkan penulisan `state/` dan `history/` ke `process_audit`.
+Sudah diterapkan di `integration/run_audit.py` (commit `f521404`): `run_audit.py` melewati lock jika `COMPLIANCE_PIPELINE_LOCK_HELD=1`, memanggil `process_audit()` dengan dokumen skor yang berisi `audit_id`, dan menyerahkan penulisan `state/` dan `history/` ke modul ini. Setelah itu `run_audit.py` menulis salinan datar format DATA_CONTRACT untuk dashboard; salinan tersebut bukan tanggung jawab modul ini.
 
 ## 4. Drift Detection
 
@@ -171,13 +171,15 @@ Schema draf ada di `contracts/` dan dipakai oleh test. Format mengikuti PRD Bagi
 
 Sesuai PRD 10.14, penambahan field opsional tetap `schema_version` `1.0`. Folder `contracts/` dimiliki Viko; ketiga schema ini diserahkan sebagai draf dari pemilik data.
 
-## 10. Penyimpangan dari PRD dan Hal yang Perlu Disepakati
+## 10. Catatan
 
-1. **Lock di dalam scheduler, bukan `/usr/bin/flock` di baris cron.** PRD 12.1 membungkus `run_audit.py` dengan `flock -n`, sementara PRD 12.2 langkah 1 juga meminta `run_audit.py` mengambil lock yang sama. Karena lock `flock` berlaku per open file description, proses anak yang membuka file lock lagi akan selalu gagal dan setiap run akan terlewati. Solusi: cron memanggil `scheduler.py run-once` (sesuai PRD 7.2 langkah 1), scheduler memegang lock, dan `run_audit.py` melewati lock bila `COMPLIANCE_PIPELINE_LOCK_HELD=1`. **Perlu disepakati dengan Viko.**
-2. **Mode install default ke crontab `auditor`.** PRD 16.2 langkah 6 menjalankan `sudo -u auditor scheduler.py install`, tetapi baris cron di PRD 12.1 berformat `/etc/cron.d` yang tidak bisa ditulis `auditor`. Default sekarang crontab milik `auditor`; `--system` tersedia untuk `admin` dengan `sudo`.
-3. **State hanya diperbarui oleh audit tanpa ERROR.** PRD menyebut "hasil audit sukses terakhir" tanpa definisi; di sini "sukses" berarti tidak ada rule ERROR.
-4. **Python 3.10.** PRD menulis Ubuntu 24.04 / Python 3.12, tetapi VM terverifikasi Ubuntu 22.04 / Python 3.10.12 (2026-12-15). Kode dan test dijalankan di Python 3.10 dan 3.12.
+1. **Lock dipegang scheduler, bukan `/usr/bin/flock` di baris cron.** PRD 12.1 membungkus `run_audit.py` dengan `flock -n`, sementara PRD 12.2 langkah 1 juga meminta `run_audit.py` mengambil lock yang sama; karena lock `flock` berlaku per open file description, kombinasi itu membuat setiap run melewati dirinya sendiri. Cron memanggil `scheduler.py run-once` (PRD 7.2 langkah 1), scheduler memegang lock, dan `run_audit.py` melewati lock bila `COMPLIANCE_PIPELINE_LOCK_HELD=1`. **Sudah diterapkan** di `integration/run_audit.py` (`f521404`).
+2. **Pemicu audit lain sebaiknya lewat scheduler.** Tombol "Run Audit Sync" di dashboard (`POST /api/pipeline/run`, `integration/runner.py`) menjalankan pipeline tanpa lock ini, sehingga bisa berjalan bersamaan dengan audit dari cron. Jika tombol dipertahankan, panggil `scheduler.py run-once`.
+3. **Mode install default ke crontab `auditor`.** PRD 16.2 langkah 6 menjalankan `sudo -u auditor scheduler.py install`, tetapi baris cron di PRD 12.1 berformat `/etc/cron.d` yang tidak bisa ditulis `auditor`. Default memakai crontab milik `auditor`; `--system` tersedia untuk `admin` dengan `sudo`.
+4. **State hanya diperbarui oleh audit tanpa ERROR.** PRD menyebut "hasil audit sukses terakhir" tanpa definisi; di sini "sukses" berarti tidak ada rule ERROR.
 5. **ERROR tanpa regresi** tidak membuat `compliance_failure` per rule; cukup satu `audit_error` per server agar dashboard tidak dibanjiri alert saat SSH/collector gagal.
+6. **Python 3.10.** PRD menulis Ubuntu 24.04 / Python 3.12, tetapi VM terverifikasi Ubuntu 22.04 / Python 3.10.12 (2026-12-15). Kode dan test dijalankan di Python 3.10 dan 3.12.
+7. **Format output tetap PRD 10.11-10.13.** Dashboard membaca `alert_logs.json` dan `audit_history.json` yang sama lewat alias di `integration/loader.py` (`f521404`); `drift_events.json` tidak dibaca dashboard.
 
 ## 11. Pengujian
 
@@ -213,7 +215,7 @@ jq '.alerts[] | {type, rule_id, status, occurrences}' /tmp/demo/data/alert_logs.
 
 ## 12. Rencana Uji di VM (FR-MON-10, T-13/T-14, bersama Razana)
 
-Prasyarat: checker Rafi dan `run_audit.py` Viko sudah terpasang di `/opt/compliance-auditor`, direktori `data/` dan `logs/` dimiliki `auditor:compliance` mode `2750`.
+Prasyarat: kode repo (termasuk checker dan `integration/run_audit.py`) sudah terpasang di `/opt/compliance-auditor` beserta venv, direktori `data/` dan `logs/` dimiliki `auditor:compliance` mode `2750`.
 
 1. Audit awal (kondisi compliant): `sudo -u auditor ./venv/bin/python monitoring/scheduler.py run-once`. Harapan: run pertama, tanpa drift (T-12).
 2. Razana memasang profil `server_config/profiles/noncompliant/open-8080.service` (port 8080).
