@@ -1,0 +1,54 @@
+{
+  "schema_version": "1.0",
+  "policy_id": "KJK-CA-POLICY-001",
+  "recommendations": [
+    {
+      "rule_id": "SSH-001",
+      "remediation_ref": "FIX-SSH-001",
+      "summary": "Nonaktifkan login SSH langsung untuk akun root melalui drop-in konfigurasi prioritas tinggi.",
+      "estimated_effort": "5 menit",
+      "steps": [
+        "Buat atau perbarui file /etc/ssh/sshd_config.d/00-compliance.conf dengan baris 'PermitRootLogin no'.",
+        "Validasi sintaks konfigurasi dengan perintah 'sudo sshd -t'.",
+        "Muat ulang layanan SSH menggunakan 'sudo systemctl reload ssh' dan verifikasi hasil efektif."
+      ],
+      "remediation_command": "echo 'PermitRootLogin no' | sudo tee /etc/ssh/sshd_config.d/00-compliance.conf && sudo sshd -t && sudo systemctl reload ssh"
+    },
+    {
+      "rule_id": "SSH-002",
+      "remediation_ref": "FIX-SSH-002",
+      "summary": "Nonaktifkan PasswordAuthentication dan KbdInteractiveAuthentication sehingga hanya autentikasi kunci publik yang diizinkan.",
+      "estimated_effort": "5 menit",
+      "steps": [
+        "Pastikan public key administrator sudah terpasang di ~/.ssh/authorized_keys sebelum memutus sesi.",
+        "Tambahkan 'PasswordAuthentication no' dan 'KbdInteractiveAuthentication no' ke /etc/ssh/sshd_config.d/00-compliance.conf.",
+        "Uji konfigurasi dengan 'sudo sshd -t' lalu reload layanan SSH."
+      ],
+      "remediation_command": "printf 'PasswordAuthentication no\\nKbdInteractiveAuthentication no\\nPubkeyAuthentication yes\\n' | sudo tee -a /etc/ssh/sshd_config.d/00-compliance.conf && sudo sshd -t && sudo systemctl reload ssh"
+    },
+    {
+      "rule_id": "SUDO-001",
+      "remediation_ref": "FIX-SUDO-001",
+      "summary": "Batasi keanggotaan grup sudo dan entri /etc/sudoers.d hanya untuk administrator terdaftar (admin).",
+      "estimated_effort": "10 menit",
+      "steps": [
+        "Periksa anggota grup sudo dengan 'getent group sudo' dan keluarkan akun non-admin (misalnya ubuntu atau developer) via 'sudo gpasswd -d <user> sudo'.",
+        "Audit direktori /etc/sudoers.d/ dan hapus entri ALL=(ALL:ALL) ALL untuk akun selain admin.",
+        "Pastikan akun 'auditor' hanya memiliki hak menjalankan /usr/local/sbin/compliance-collect."
+      ],
+      "remediation_command": "getent group sudo && sudo grep -REv '^[[:space:]]*(#|$)' /etc/sudoers /etc/sudoers.d/"
+    },
+    {
+      "rule_id": "PORT-001",
+      "remediation_ref": "FIX-PORT-001",
+      "summary": "Tutup atau ikat (bind) layanan TCP non-SSH ke antarmuka loopback (127.0.0.1) dan blokir port eksternal via firewall.",
+      "estimated_effort": "10 menit",
+      "steps": [
+        "Identifikasi proses yang membuka port non-loopback selain port 22 menggunakan 'sudo ss -H -ltnp'.",
+        "Ubah konfigurasi bind address layanan internal ke 127.0.0.1 atau hentikan layanan yang tidak diperlukan.",
+        "Verifikasi ulang dengan 'ss -H -ltn' bahwa hanya port 22 yang mendengar di 0.0.0.0/::."
+      ],
+      "remediation_command": "sudo ss -H -ltnp"
+    }
+  ]
+}
