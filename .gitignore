@@ -6,11 +6,16 @@ pembagian.md
 ssh-key-fp-kjk-kelompok-3
 /work/
 
-# Secrets
+# Secrets (PRD Lampiran E)
 ssh-key-*
 *.pem
 *.key
 .env
+
+# Kunci SSH dari Razana (tanpa ekstensi, tidak tertangkap pola di atas)
+kjk-admin*
+kjk-auditor*
+id_*
 
 # Runtime
 data/
@@ -19,6 +24,8 @@ logs/
 
 # Python
 venv/
+venv310/
+.venv/
 __pycache__/
 *.pyc
 .pytest_cache/

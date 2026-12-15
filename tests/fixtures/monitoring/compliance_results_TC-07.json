@@ -1,0 +1,76 @@
+{
+  "schema_version": "1.0",
+  "audit_id": "20261215T100000Z-vm-kjk-01",
+  "server_id": "vm-kjk-01",
+  "hostname": "compliance-auditor",
+  "target": {
+    "ip": "199.180.128.49",
+    "ssh_port": 22,
+    "ssh_user": "auditor"
+  },
+  "baseline_version": "1.0.0",
+  "policy_id": "KJK-CA-POLICY-001",
+  "started_at": "2026-12-15T10:00:00Z",
+  "finished_at": "2026-12-15T10:00:05Z",
+  "overall_status": "error",
+  "summary": {
+    "pass": 0,
+    "fail": 0,
+    "error": 4,
+    "total": 4
+  },
+  "results": [
+    {
+      "rule_id": "SSH-001",
+      "title": "Root SSH login disabled",
+      "severity": "critical",
+      "weight": 10,
+      "actual": null,
+      "expected": "no",
+      "status": "ERROR",
+      "evidence": null,
+      "checked_at": "2026-12-15T10:00:02Z",
+      "error": "sshd -T failed"
+    },
+    {
+      "rule_id": "SSH-002",
+      "title": "Password authentication disabled",
+      "severity": "critical",
+      "weight": 10,
+      "actual": null,
+      "expected": "no",
+      "status": "ERROR",
+      "evidence": null,
+      "checked_at": "2026-12-15T10:00:02Z",
+      "error": "sshd -T failed"
+    },
+    {
+      "rule_id": "SUDO-001",
+      "title": "Sudo privileges restricted to registered administrators",
+      "severity": "high",
+      "weight": 7,
+      "actual": null,
+      "expected": [
+        "admin"
+      ],
+      "status": "ERROR",
+      "evidence": null,
+      "checked_at": "2026-12-15T10:00:02Z",
+      "error": "unable to read sudoers"
+    },
+    {
+      "rule_id": "PORT-001",
+      "title": "Open TCP ports match allowlist",
+      "severity": "high",
+      "weight": 7,
+      "actual": null,
+      "expected": [
+        22
+      ],
+      "status": "ERROR",
+      "evidence": null,
+      "checked_at": "2026-12-15T10:00:02Z",
+      "error": "ss -ltnp failed"
+    }
+  ]
+}

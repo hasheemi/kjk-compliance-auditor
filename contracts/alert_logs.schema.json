@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "alert_logs.schema.json",
+  "title": "alert_logs.json (PRD Bagian 10.12, 12.4) - produced by monitoring/alert_system.py (Person E)",
+  "type": "object",
+  "required": ["schema_version", "alerts"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "alerts": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "required": ["alert_id", "type", "severity", "server_id", "hostname", "rule_id", "title", "description",
+                     "previous_status", "current_status", "previous_actual", "current_actual", "audit_id",
+                     "created_at", "last_seen_at", "occurrences", "status", "resolved_at"],
+        "properties": {
+          "alert_id": {"type": "string", "pattern": "^alt-\\d{8}T\\d{6}Z-[A-Za-z0-9-]+$"},
+          "type": {"enum": ["compliance_failure", "drift_regression", "recovery", "audit_error"]},
+          "severity": {"enum": ["critical", "high", "medium", "low", "info"]},
+          "server_id": {"type": "string", "minLength": 1},
+          "hostname": {"type": ["string", "null"]},
+          "rule_id": {"type": "string", "minLength": 1, "description": "\"ALL\" for audit_error"},
+          "title": {"type": "string"},
+          "description": {"type": "string"},
+          "previous_status": {"$ref": "#/$defs/status_or_null"},
+          "current_status": {"type": ["string", "null"]},
+          "previous_actual": {},
+          "current_actual": {},
+          "audit_id": {"type": "string", "minLength": 1},
+          "created_at": {"$ref": "#/$defs/timestamp"},
+          "last_seen_at": {"$ref": "#/$defs/timestamp"},
+          "occurrences": {"type": "integer", "minimum": 1},
+          "status": {"enum": ["open", "resolved"]},
+          "resolved_at": {"anyOf": [{"$ref": "#/$defs/timestamp"}, {"type": "null"}]}
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "timestamp": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"},
+    "status_or_null": {"enum": ["PASS", "FAIL", "ERROR", null]}
+  }
+}
