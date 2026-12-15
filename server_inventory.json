@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "servers": [
+    {
+      "server_id": "vm-kjk-01",
+      "hostname": "kelompok3-kjk-104749",
+      "ip": "199.180.128.49",
+      "ssh_port": 22,
+      "ssh_host": "127.0.0.1",
+      "os": "Ubuntu 22.04 LTS",
+      "role": "control-plane+target",
+      "audit_user": "auditor",
+      "audit_key_path": "/home/auditor/.ssh/id_ed25519_audit",
+      "known_hosts_path": "/home/auditor/.ssh/known_hosts",
+      "collector_path": "/usr/local/sbin/compliance-collect",
+      "enabled": true
+    }
+  ]
+}

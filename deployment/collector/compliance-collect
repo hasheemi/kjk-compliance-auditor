@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Read-only fact collector for Compliance Auditor (PRD Section 10.5)."""
+import grp
+import hashlib
+import json
+import os
+import platform
+import re
+import shutil
+import socket
+import subprocess
+from datetime import datetime, timezone
+from pathlib import Path
+
+COLLECTOR_PATH = Path(__file__).resolve()
+
+
+def run_cmd(cmd, timeout=5):
+    return subprocess.run(
+        cmd,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
+    )
+
+
+def get_host_info(errors):
+    os_id = ""
+    os_version_id = ""
+    try:
+        for line in Path("/etc/os-release").read_text(encoding="utf-8").splitlines():
+            if line.startswith("ID="):
+                os_id = line.split("=", 1)[1].strip().strip('"')
+            elif line.startswith("VERSION_ID="):
+                os_version_id = line.split("=", 1)[1].strip().strip('"')
+    except Exception as exc:
+        errors.append({"step": "host", "message": f"failed reading /etc/os-release: {exc}"})
+    return {
+        "hostname": socket.gethostname(),
+        "os_id": os_id,
+        "os_version_id": os_version_id,
+        "kernel": platform.release(),
+    }
+
+
+def get_sshd_info(errors):
+    version = ""
+    effective = {}
+    try:
+        res_v = run_cmd([shutil.which("ssh") or "/usr/bin/ssh", "-V"])
+        out_v = (res_v.stderr or res_v.stdout or "").strip().splitlines()
+        version = out_v[0] if out_v else ""
+    except Exception as exc:
+        errors.append({"step": "sshd_version", "message": str(exc)})
+
+    try:
+        sshd_bin = shutil.which("sshd") or "/usr/sbin/sshd"
+        res_t = run_cmd([sshd_bin, "-T"])
+        if res_t.returncode != 0:
+            errors.append({"step": "sshd", "message": res_t.stderr.strip() or "sshd -T failed"})
+        else:
+            for line in res_t.stdout.splitlines():
+                parts = line.strip().split(None, 1)
+                if len(parts) == 2:
+                    effective[parts[0].lower()] = parts[1].strip()
+    except Exception as exc:
+        errors.append({"step": "sshd", "message": str(exc)})
+
+    return {"version": version, "effective": effective}
+
+
+def get_sudo_info(errors):
+    files = {}
+    groups = {}
+    try:
+        sudoers = Path("/etc/sudoers")
+        files[str(sudoers)] = sudoers.read_text(encoding="utf-8", errors="replace")
+        sudoers_d = Path("/etc/sudoers.d")
+        if sudoers_d.is_dir():
+            for entry in sorted(sudoers_d.iterdir()):
+                if not entry.is_file():
+                    continue
+                if "." in entry.name or entry.name.endswith("~"):
+                    continue
+                files[str(entry)] = entry.read_text(encoding="utf-8", errors="replace")
+    except Exception as exc:
+        errors.append({"step": "sudo", "message": str(exc)})
+
+    for gname in ("sudo", "adm"):
+        try:
+            groups[gname] = sorted(grp.getgrnam(gname).gr_mem)
+        except KeyError:
+            groups[gname] = []
+        except Exception as exc:
+            errors.append({"step": "sudo_groups", "message": f"{gname}: {exc}"})
+
+    return {"files": files, "groups": groups}
+
+
+def get_ports_info(errors):
+    listening = []
+    try:
+        ss_bin = shutil.which("ss") or "/usr/bin/ss"
+        res = run_cmd([ss_bin, "-H", "-ltnp"])
+        if res.returncode != 0:
+            errors.append({"step": "ports", "message": res.stderr.strip() or "ss -H -ltnp failed"})
+        else:
+            for line in res.stdout.splitlines():
+                cols = line.split()
+                if len(cols) < 4:
+                    continue
+                local = cols[3]
+                if ":" not in local:
+                    continue
+                addr_raw, port_str = local.rsplit(":", 1)
+                if not port_str.isdigit():
+                    continue
+                # Bersihkan bracket IPv6 ([::]) dan suffix interface (%lo)
+                addr = addr_raw.strip("[]").split("%", 1)[0]
+                proc = ""
+                match = re.search(r'users:\(\("([^"]+)"', line)
+                if match:
+                    proc = match.group(1)
+                listening.append({"address": addr, "port": int(port_str), "process": proc})
+    except Exception as exc:
+        errors.append({"step": "ports", "message": str(exc)})
+
+    return {"listening_tcp": listening}
+
+
+def main():
+    errors = []
+    sha256 = hashlib.sha256(COLLECTOR_PATH.read_bytes()).hexdigest()
+    payload = {
+        "schema_version": "1.0",
+        "collected_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "collector": {
+            "path": str(COLLECTOR_PATH),
+            "sha256": sha256,
+        },
+        "host": get_host_info(errors),
+        "sshd": get_sshd_info(errors),
+        "sudo": get_sudo_info(errors),
+        "ports": get_ports_info(errors),
+        "errors": errors,
+    }
+    print(json.dumps(payload, indent=2, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

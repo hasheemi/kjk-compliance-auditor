@@ -5,3 +5,24 @@ pembagian.md
 
 ssh-key-fp-kjk-kelompok-3
 /work/
+
+# Secrets
+ssh-key-*
+*.pem
+*.key
+.env
+
+# Runtime
+data/
+logs/
+*.log
+
+# Python
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# OS
+.DS_Store
+Thumbs.db
