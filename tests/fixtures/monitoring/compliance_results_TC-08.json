@@ -1,0 +1,83 @@
+{
+  "schema_version": "1.0",
+  "audit_id": "20261215T110000Z-vm-kjk-01",
+  "server_id": "vm-kjk-01",
+  "hostname": "compliance-auditor",
+  "target": {
+    "ip": "199.180.128.49",
+    "ssh_port": 22,
+    "ssh_user": "auditor"
+  },
+  "baseline_version": "1.0.0",
+  "policy_id": "KJK-CA-POLICY-001",
+  "started_at": "2026-12-15T11:00:00Z",
+  "finished_at": "2026-12-15T11:00:05Z",
+  "overall_status": "fail",
+  "summary": {
+    "pass": 2,
+    "fail": 2,
+    "error": 0,
+    "total": 4
+  },
+  "results": [
+    {
+      "rule_id": "SSH-001",
+      "title": "Root SSH login disabled",
+      "severity": "critical",
+      "weight": 10,
+      "actual": "yes",
+      "expected": "no",
+      "status": "FAIL",
+      "evidence": "sshd -T: permitrootlogin yes",
+      "checked_at": "2026-12-15T11:00:02Z",
+      "error": null
+    },
+    {
+      "rule_id": "SSH-002",
+      "title": "Password authentication disabled",
+      "severity": "critical",
+      "weight": 10,
+      "actual": {
+        "passwordauthentication": "yes",
+        "kbdinteractiveauthentication": "yes"
+      },
+      "expected": "no",
+      "status": "FAIL",
+      "evidence": "sshd -T: passwordauthentication yes; kbdinteractiveauthentication yes",
+      "checked_at": "2026-12-15T11:00:02Z",
+      "error": null
+    },
+    {
+      "rule_id": "SUDO-001",
+      "title": "Sudo privileges restricted to registered administrators",
+      "severity": "high",
+      "weight": 7,
+      "actual": [
+        "admin"
+      ],
+      "expected": [
+        "admin"
+      ],
+      "status": "PASS",
+      "evidence": "full-access entries: %sudo ALL=(ALL:ALL) ALL -> members: admin",
+      "checked_at": "2026-12-15T11:00:02Z",
+      "error": null
+    },
+    {
+      "rule_id": "PORT-001",
+      "title": "Open TCP ports match allowlist",
+      "severity": "high",
+      "weight": 7,
+      "actual": [
+        22
+      ],
+      "expected": [
+        22
+      ],
+      "status": "PASS",
+      "evidence": "non-loopback listening TCP: 22",
+      "checked_at": "2026-12-15T11:00:02Z",
+      "error": null
+    }
+  ]
+}

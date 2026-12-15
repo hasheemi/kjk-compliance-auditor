@@ -24,6 +24,7 @@ logs/
 
 # Python
 venv/
+venv310/
 .venv/
 __pycache__/
 *.pyc
