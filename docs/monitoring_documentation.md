@@ -23,7 +23,7 @@ Modul ini menjalankan audit secara berkala, membandingkan hasil audit terbaru de
 | FR-MON-07 alert + dedupe | `monitoring/alert_system.py` |
 | FR-MON-08 recovery | `alert_system.py` (FAIL -> PASS menutup alert, membuat alert `recovery`) |
 | FR-MON-09 central logging | `monitoring/common.py:log_event` -> `logs/audit.log` (JSON lines); cron menulis `logs/cron.log` |
-| FR-MON-10 uji drift | otomatis dengan fixture (`tests/test_end_to_end.py`); uji di VM dijadwalkan bersama Razana (Bagian 11) |
+| FR-MON-10 uji drift | otomatis dengan fixture (`tests/test_end_to_end.py`); langkah uji di VM ada di Bagian 12 |
 
 ## 2. Struktur File
 
@@ -213,14 +213,26 @@ for i in 1 2 3 4; do ./venv/bin/python monitoring/scheduler.py run-once; done
 jq '.alerts[] | {type, rule_id, status, occurrences}' /tmp/demo/data/alert_logs.json
 ```
 
-## 12. Rencana Uji di VM (FR-MON-10, T-13/T-14, bersama Razana)
+## 12. Langkah Pengujian di VM (FR-MON-10, T-12 s.d. T-16)
 
-Prasyarat: kode repo (termasuk checker dan `integration/run_audit.py`) sudah terpasang di `/opt/compliance-auditor` beserta venv, direktori `data/` dan `logs/` dimiliki `auditor:compliance` mode `2750`.
+Prasyarat: kode repo (termasuk checker dan `integration/run_audit.py`) sudah terpasang di `/opt/compliance-auditor` beserta venv, direktori `data/` dan `logs/` dimiliki `auditor:compliance` mode `2750`. Semua perintah dijalankan sebagai `admin`.
 
-1. Audit awal (kondisi compliant): `sudo -u auditor ./venv/bin/python monitoring/scheduler.py run-once`. Harapan: run pertama, tanpa drift (T-12).
-2. Razana memasang profil `server_config/profiles/noncompliant/open-8080.service` (port 8080).
-3. Audit lagi. Harapan: `drift_regression` PORT-001, nilai `[22] -> [22, 8080]` (T-13).
-4. Audit sekali lagi tanpa perubahan. Harapan: tidak ada alert baru, `occurrences` = 2 (T-15).
-5. Razana melakukan rollback profil.
-6. Audit lagi. Harapan: alert `resolved` dan alert `recovery` (T-14).
-7. Simpan `logs/audit.log`, `data/alert_logs.json`, `data/audit_history.json` sebagai bukti.
+```bash
+APP=/opt/compliance-auditor
+sched()  { sudo -u auditor "$APP/venv/bin/python" "$APP/monitoring/scheduler.py" "$@"; }
+alerts() { sudo jq -c '.alerts[] | {type, rule_id, status, occurrences}' "$APP/data/alert_logs.json"; }
+```
+
+| Langkah | Perintah | Hasil yang diharapkan | Test |
+|---|---|---|---|
+| 1. Kondisi awal compliant | `sudo bash $APP/server_config/apply-compliant.sh` | 4 rule kembali patuh | |
+| 2. Audit pertama | `sched run-once` | run pertama, tanpa drift, tanpa alert, `state/last_results.json` terisi | T-12 |
+| 3. Terapkan pelanggaran | `sudo bash $APP/server_config/apply-noncompliant.sh --scenario port-001` | listener uji di `0.0.0.0:8080` | |
+| 4. Audit kedua | `sched run-once`, lalu `alerts` | alert `drift_regression` PORT-001 terbuka, nilai `[22] -> [22, 8080]` | T-13 |
+| 5. Audit ketiga tanpa perubahan | `sched run-once`, lalu `alerts` | tidak ada alert baru, `occurrences` = 2 | T-15 |
+| 6. Kembalikan konfigurasi | `sudo bash $APP/server_config/apply-compliant.sh` | port 8080 ditutup | |
+| 7. Audit keempat | `sched run-once`, lalu `alerts` | alert PORT-001 `resolved` dan ada alert `recovery` | T-14 |
+| 8. Dua run bersamaan | `sched run-once & sched run-once; wait` | salah satu run dicatat `skipped_locked` di `logs/audit.log` | T-16 |
+| 9. Cek status | `sched status` | audit terakhir tercatat, `open_alerts` = 0, lock tidak dipegang | |
+
+Bukti yang disimpan: `logs/audit.log`, `data/alert_logs.json`, `data/audit_history.json`, dan tangkapan layar terminal tiap langkah. Untuk skenario demo PRD 17.5, langkah 3 dapat memakai `--scenario demo` (SSH-001 + PORT-001).
