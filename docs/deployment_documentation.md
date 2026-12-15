@@ -50,8 +50,10 @@ Script `deploy_dashboard.sh` secara otomatis:
 1. Mengatur kepemilikan `data/` dan `logs/` menjadi `auditor:compliance` dengan mode `2750`.
 2. Membuat virtualenv Python dan menginstal dependensi (`Flask`, `gunicorn`, `python-dotenv`).
 3. Menyiapkan `.env` dalam mode `DATA_MODE=live`.
-4. Memasang dan menyalakan `compliance-auditor-dashboard.service` (2 workers, 2 threads — ringan untuk VM 1 vCPU / 1.9 GiB RAM).
-5. Memverifikasi socket hanya listen di `127.0.0.1:8000` dan mengecek `/api/health`.
+4. Memasang dan menyalakan `compliance-auditor-dashboard.service` (`--workers 1 --threads 2`, `MemoryMax=512M`, `CPUQuota=50%`, hardening `ProtectHome=true` & `RestrictSUIDSGID=true` — ringan untuk VM 1 vCPU / 1.9 GiB RAM).
+5. Memverifikasi socket hanya listen di `127.0.0.1:8000` dan mengecek `/api/health` (`8/8 loaded`, `healthy: true`).
+
+> **Catatan Izin File (`0640`):** Orkestrator `integration/run_audit.py` menulis seluruh file JSON output secara atomik dengan `os.chmod(tmp_name, 0o640)` agar grup `compliance` (user dashboard) selalu dapat membacanya secara *read-only* setiap kali audit manual maupun cron berjalan.
 
 ---
 

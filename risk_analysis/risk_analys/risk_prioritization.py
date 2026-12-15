@@ -6,11 +6,38 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import tempfile
 from typing import Any, Dict, List
 
+
+def _find_repo_root(start: Path) -> Path:
+    for parent in start.parents:
+        if (parent / "policy" / "baseline.json").exists():
+            return parent
+    return start.parent.parent
+
+
 BASE_DIR = Path(__file__).resolve().parent
-REPO_ROOT = BASE_DIR.parent if (BASE_DIR.parent / "policy").exists() else BASE_DIR
+REPO_ROOT = _find_repo_root(BASE_DIR)
 KEV_BOOST = 3.5
+
+
+def _atomic_write_json(path: Path, payload: Dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, indent=2, ensure_ascii=False)
+            fh.write("\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, path)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
 
 
 def resolve_path(env_key: str, default_path: Path) -> Path:
@@ -111,15 +138,25 @@ def main() -> None:
         }
     with results_path.open("r", encoding="utf-8") as fh:
         raw_res = json.load(fh)
-        results = raw_res if isinstance(raw_res, list) else raw_res.get("results", [])
+        if isinstance(raw_res, list):
+            results = [dict(item) for item in raw_res]
+        else:
+            top_host = raw_res.get("hostname")
+            top_sid = raw_res.get("server_id")
+            results = []
+            for item in raw_res.get("results", raw_res.get("checks", [])):
+                row = dict(item)
+                if not row.get("hostname") and top_host:
+                    row["hostname"] = top_host
+                if not row.get("server_id") and top_sid:
+                    row["server_id"] = top_sid
+                results.append(row)
     with mapping_path.open("r", encoding="utf-8") as fh:
         mappings = json.load(fh).get("mappings", {})
 
     report = prioritize_risks(results, baseline_rules, mappings)
 
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    with output_path.open("w", encoding="utf-8") as fh:
-        json.dump(report, fh, indent=2, ensure_ascii=False)
+    _atomic_write_json(output_path, report)
     print(f"[OK] Risk prioritization selesai -> {output_path} ({len(report['prioritized_risks'])} risiko)")
 
 

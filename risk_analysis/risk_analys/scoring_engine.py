@@ -6,10 +6,37 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import tempfile
 from typing import Any, Dict, List
 
+
+def _find_repo_root(start: Path) -> Path:
+    for parent in start.parents:
+        if (parent / "policy" / "baseline.json").exists():
+            return parent
+    return start.parent.parent
+
+
 BASE_DIR = Path(__file__).resolve().parent
-REPO_ROOT = BASE_DIR.parent if (BASE_DIR.parent / "policy").exists() else BASE_DIR
+REPO_ROOT = _find_repo_root(BASE_DIR)
+
+
+def _atomic_write_json(path: Path, payload: Dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, indent=2, ensure_ascii=False)
+            fh.write("\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, path)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
 
 
 def resolve_path(env_key: str, default_path: Path) -> Path:
@@ -54,8 +81,19 @@ def load_results(results_path: Path) -> List[Dict[str, Any]]:
     with results_path.open("r", encoding="utf-8") as fh:
         payload = json.load(fh)
     if isinstance(payload, list):
-        return payload
-    return payload.get("results", payload.get("checks", []))
+        return [dict(item) for item in payload]
+    top_host = payload.get("hostname")
+    top_sid = payload.get("server_id")
+    raw_items = payload.get("results", payload.get("checks", []))
+    normalized: List[Dict[str, Any]] = []
+    for item in raw_items:
+        row = dict(item)
+        if not row.get("hostname") and top_host:
+            row["hostname"] = top_host
+        if not row.get("server_id") and top_sid:
+            row["server_id"] = top_sid
+        normalized.append(row)
+    return normalized
 
 
 def compute_scores(
@@ -99,7 +137,7 @@ def compute_scores(
         raw_score = round((passed / total_rules) * 100.0, 2) if total_rules > 0 else 0.0
         weighted_score = round((weight_earned / weight_total) * 100.0, 2) if weight_total > 0 else 0.0
         classification = classify_server(weighted_score, non_passing, baseline)
-        latest_ts = max((c.get("timestamp", "") for c in checks), default=now_iso) or now_iso
+        latest_ts = max((c.get("timestamp") or c.get("checked_at") or "" for c in checks), default=now_iso) or now_iso
 
         servers_output.append(
             {
@@ -136,9 +174,7 @@ def main() -> None:
     results = load_results(results_path)
     report = compute_scores(results, baseline)
 
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    with output_path.open("w", encoding="utf-8") as fh:
-        json.dump(report, fh, indent=2, ensure_ascii=False)
+    _atomic_write_json(output_path, report)
     print(f"[OK] Scoring selesai -> {output_path} ({len(report['servers'])} server)")
 
 

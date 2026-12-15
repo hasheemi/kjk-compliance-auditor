@@ -133,4 +133,9 @@ class IntegrationConfig:
         if key == "server_inventory":
             return self.inventory_file
         filename = MODULE_METADATA[key]["filename"]
-        return self.data_dir / filename
+        candidate = self.data_dir / filename
+        if key == "fix_recommendations" and not candidate.exists():
+            fallback = REPO_ROOT / "risk_analysis" / "risk_analys" / "fix_recommendations.json"
+            if fallback.exists():
+                return fallback
+        return candidate

@@ -12,7 +12,7 @@
         "Validasi sintaks konfigurasi dengan perintah 'sudo sshd -t'.",
         "Muat ulang layanan SSH menggunakan 'sudo systemctl reload ssh' dan verifikasi hasil efektif."
       ],
-      "remediation_command": "echo 'PermitRootLogin no' | sudo tee /etc/ssh/sshd_config.d/00-compliance.conf && sudo sshd -t && sudo systemctl reload ssh"
+      "remediation_command": "printf 'PermitRootLogin no\\nPasswordAuthentication no\\nKbdInteractiveAuthentication no\\nPubkeyAuthentication yes\\nAllowUsers admin auditor\\n' | sudo tee /etc/ssh/sshd_config.d/00-compliance.conf && sudo sshd -t && sudo systemctl reload ssh"
     },
     {
       "rule_id": "SSH-002",
