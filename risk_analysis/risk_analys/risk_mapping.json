@@ -1,0 +1,54 @@
+{
+  "schema_version": "1.0",
+  "policy_id": "KJK-CA-POLICY-001",
+  "mappings": {
+    "SSH-001": {
+      "rule_id": "SSH-001",
+      "remediation_ref": "FIX-SSH-001",
+      "title": "Root SSH login disabled",
+      "category": "SSH",
+      "severity": "CRITICAL",
+      "cvss_score": 9.8,
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "cisa_kev": true,
+      "related_cve": "CVE-2024-6387",
+      "risk_description": "Akses login SSH langsung sebagai root membuka vektor serangan brute-force dan eksploitasi jarak jauh dengan hak akses penuh tanpa lapisan akuntabilitas akun bernama."
+    },
+    "SSH-002": {
+      "rule_id": "SSH-002",
+      "remediation_ref": "FIX-SSH-002",
+      "title": "Password authentication disabled",
+      "category": "SSH",
+      "severity": "CRITICAL",
+      "cvss_score": 8.8,
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
+      "cisa_kev": true,
+      "related_cve": "CWE-307",
+      "risk_description": "Autentikasi berbasis password atau keyboard-interactive rentan terhadap credential stuffing dan serangan dictionary dari jaringan publik."
+    },
+    "SUDO-001": {
+      "rule_id": "SUDO-001",
+      "remediation_ref": "FIX-SUDO-001",
+      "title": "Sudo privileges restricted to registered administrators",
+      "category": "SUDO",
+      "severity": "HIGH",
+      "cvss_score": 7.8,
+      "cvss_vector": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+      "cisa_kev": false,
+      "related_cve": "CVE-2021-3156",
+      "risk_description": "Pemberian hak sudo penuh kepada akun selain administrator terdaftar (admin) memungkinkan eskalasi hak akses penuh jika akun layanan atau pengguna biasa terkompromi."
+    },
+    "PORT-001": {
+      "rule_id": "PORT-001",
+      "remediation_ref": "FIX-PORT-001",
+      "title": "Open TCP ports match allowlist",
+      "category": "NETWORK",
+      "severity": "HIGH",
+      "cvss_score": 7.5,
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      "cisa_kev": false,
+      "related_cve": "CWE-284",
+      "risk_description": "Port TCP non-loopback di luar daftar izin (port 22) memperluas attack surface server ke jaringan eksternal tanpa otorisasi."
+    }
+  }
+}
