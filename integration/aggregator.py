@@ -10,7 +10,7 @@ from .loader import DataLoader, SEVERITY_ORDER
 def _classify(score: float) -> str:
     if score >= 90.0:
         return "compliant"
-    if score >= 60.0:
+    if score >= 70.0:
         return "partially_compliant"
     return "non_compliant"
 

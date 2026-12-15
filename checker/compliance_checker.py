@@ -121,6 +121,7 @@ def build_ssh_command(server: Dict[str, Any], timeout: int) -> List[str]:
 
     command = [
         "ssh",
+        "-T",
         "-i", str(key_path),
         "-o", "BatchMode=yes",
         "-o", "IdentitiesOnly=yes",
@@ -275,7 +276,7 @@ def run_check(args: argparse.Namespace) -> int:
     if not fatal_facts_error:
         errors = facts.get("errors") or []
         ssh_error = next(
-            (e for e in errors if str(e.get("step", "")).startswith("ssh")), None
+            (e for e in errors if str(e.get("step", "")) == "ssh"), None
         )
         if ssh_error:
             fatal_facts_error = f"ssh collection failed: {ssh_error.get('message', 'unknown error')}"

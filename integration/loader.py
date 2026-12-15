@@ -54,7 +54,7 @@ def _normalize_classification(value: Any, score: float) -> str:
         return text
     if score >= 90.0:
         return "compliant"
-    if score >= 60.0:
+    if score >= 70.0:
         return "partially_compliant"
     return "non_compliant"
 
@@ -158,10 +158,14 @@ class DataLoader:
 
     def load_compliance_results(self) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
         raw, meta = self.load_raw("compliance_results")
+        top_hostname = str(raw.get("hostname") or "").strip() if isinstance(raw, dict) else ""
+        top_server_id = str(raw.get("server_id") or "").strip() if isinstance(raw, dict) else ""
         items = _extract_list(raw, ("results", "checks", "compliance_results"))
         normalized: List[Dict[str, Any]] = []
         for item in items:
-            hostname = str(item.get("hostname") or item.get("server") or item.get("host") or "").strip()
+            hostname = str(
+                item.get("hostname") or item.get("server") or item.get("host") or top_hostname
+            ).strip()
             rule_id = str(item.get("rule_id") or item.get("id") or "").strip()
             if not hostname or not rule_id:
                 continue
@@ -169,14 +173,16 @@ class DataLoader:
             expected = item.get("expected_value") if "expected_value" in item else item.get("expected")
             normalized.append(
                 {
-                    "server_id": str(item.get("server_id") or ""),
+                    "server_id": str(item.get("server_id") or top_server_id),
                     "hostname": hostname,
                     "rule_id": rule_id,
                     "actual_value": _format_value(actual),
                     "expected_value": _format_value(expected),
                     "status": _normalize_status(item.get("status")),
                     "error_message": str(item.get("error") or item.get("error_message") or ""),
-                    "timestamp": str(item.get("timestamp") or meta.get("updated_at") or ""),
+                    "timestamp": str(
+                        item.get("timestamp") or item.get("checked_at") or meta.get("updated_at") or ""
+                    ),
                 }
             )
         meta["record_count"] = len(normalized)
@@ -285,7 +291,9 @@ class DataLoader:
             is_drift = raw_type in {"DRIFT", "DRIFT_REGRESSION"} or (
                 prev_status == "PASS" and curr_status in {"FAIL", "ERROR"}
             )
-            status_state = str(item.get("state") or item.get("alert_status") or "").strip().lower()
+            status_state = str(
+                item.get("status") or item.get("state") or item.get("alert_status") or ""
+            ).strip().lower()
             resolved = bool(item.get("resolved", False)) or status_state == "resolved" or is_recovery
             acknowledged = bool(item.get("acknowledged", False)) or resolved
 
@@ -295,6 +303,17 @@ class DataLoader:
                 display_type = "RECOVERY"
             else:
                 display_type = raw_type
+
+            prev_val = (
+                item.get("previous_value")
+                if "previous_value" in item
+                else item.get("previous_actual")
+            )
+            curr_val = (
+                item.get("current_value")
+                if "current_value" in item
+                else item.get("current_actual")
+            )
 
             alerts.append(
                 {
@@ -308,11 +327,17 @@ class DataLoader:
                     "severity": _normalize_severity(item.get("severity"), "INFO" if is_recovery else "HIGH"),
                     "previous_status": prev_status or ("PASS" if is_drift else "FAIL"),
                     "current_status": curr_status,
-                    "previous_value": _format_value(item.get("previous_value")),
-                    "current_value": _format_value(item.get("current_value")),
+                    "previous_value": _format_value(prev_val),
+                    "current_value": _format_value(curr_val),
                     "description": str(item.get("description") or item.get("message") or ""),
                     "acknowledged": acknowledged,
-                    "timestamp": str(item.get("timestamp") or meta.get("updated_at") or ""),
+                    "timestamp": str(
+                        item.get("timestamp")
+                        or item.get("last_seen_at")
+                        or item.get("created_at")
+                        or meta.get("updated_at")
+                        or ""
+                    ),
                 }
             )
         alerts.sort(key=lambda a: a["timestamp"], reverse=True)
@@ -324,18 +349,38 @@ class DataLoader:
         items = _extract_list(raw, ("history", "runs", "audits"))
         history: List[Dict[str, Any]] = []
         for item in items:
+            raw_score = item.get("average_score")
+            if raw_score is None:
+                raw_score = item.get("weighted_score")
+            avg_score = round(float(raw_score if raw_score is not None else 0.0), 2)
+            summary = item.get("summary") if isinstance(item.get("summary"), dict) else {}
+            total_pass = item.get("total_pass")
+            if total_pass is None:
+                total_pass = summary.get("pass", 0)
+            total_fail = item.get("total_fail")
+            if total_fail is None:
+                total_fail = summary.get("fail", 0)
+            drift_count = item.get("drift_count")
+            if drift_count is None:
+                drift_count = item.get("new_alerts", 0)
+            server_scores = item.get("server_scores")
+            if not server_scores and item.get("hostname"):
+                server_scores = {str(item["hostname"]): avg_score}
+
             history.append(
                 {
                     "audit_id": str(item.get("audit_id") or "-"),
-                    "timestamp": str(item.get("timestamp") or ""),
-                    "average_score": round(
-                        float(item.get("average_score") if item.get("average_score") is not None else item.get("weighted_score", 0.0)),
-                        2,
+                    "timestamp": str(
+                        item.get("timestamp")
+                        or item.get("finished_at")
+                        or item.get("started_at")
+                        or ""
                     ),
-                    "total_pass": int(item.get("total_pass") or 0),
-                    "total_fail": int(item.get("total_fail") or 0),
-                    "drift_count": int(item.get("drift_count") or 0),
-                    "server_scores": item.get("server_scores") or {},
+                    "average_score": avg_score,
+                    "total_pass": int(total_pass or 0),
+                    "total_fail": int(total_fail or 0),
+                    "drift_count": int(drift_count or 0),
+                    "server_scores": server_scores or {},
                 }
             )
         history.sort(key=lambda h: h["timestamp"])
