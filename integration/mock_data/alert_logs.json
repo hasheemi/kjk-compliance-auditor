@@ -1,0 +1,51 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-15T14:00:15Z",
+  "alerts": [
+    {
+      "alert_id": "ALT-20261215-003",
+      "hostname": "kelompok3-kjk-104749",
+      "rule_id": "SSH-001",
+      "alert_type": "drift_regression",
+      "severity": "CRITICAL",
+      "previous_status": "PASS",
+      "current_status": "FAIL",
+      "previous_value": "no",
+      "current_value": "yes",
+      "description": "Configuration drift (skenario demo): PermitRootLogin berubah dari 'no' menjadi 'yes'.",
+      "state": "open",
+      "acknowledged": false,
+      "timestamp": "2026-12-15T14:00:14Z"
+    },
+    {
+      "alert_id": "ALT-20261215-002",
+      "hostname": "kelompok3-kjk-104749",
+      "rule_id": "PORT-001",
+      "alert_type": "drift_regression",
+      "severity": "HIGH",
+      "previous_status": "PASS",
+      "current_status": "FAIL",
+      "previous_value": [22],
+      "current_value": [22, 8080],
+      "description": "Configuration drift terdeteksi: port TCP non-loopback 8080 aktif di luar allowlist [22].",
+      "state": "open",
+      "acknowledged": false,
+      "timestamp": "2026-12-15T14:00:13Z"
+    },
+    {
+      "alert_id": "ALT-20261215-001",
+      "hostname": "kelompok3-kjk-104749",
+      "rule_id": "SUDO-001",
+      "alert_type": "recovery",
+      "severity": "INFO",
+      "previous_status": "FAIL",
+      "current_status": "PASS",
+      "previous_value": ["admin", "developer"],
+      "current_value": ["admin"],
+      "description": "Recovery terverifikasi: hak sudo developer telah dicabut melalui apply-compliant.sh.",
+      "state": "resolved",
+      "acknowledged": true,
+      "timestamp": "2026-12-15T13:00:12Z"
+    }
+  ]
+}

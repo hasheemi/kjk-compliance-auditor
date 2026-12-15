@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+
+{% block title %}Risk Prioritization{% endblock %}
+{% block page_title %}Risk Prioritization &amp; Remediation{% endblock %}
+{% block page_subtitle %}Urutan prioritas perbaikan berdasarkan skor CVSS, katalog CISA KEV, dan jumlah server terdampak{% endblock %}
+
+{% block content %}
+<section class="kpi-grid kpi-grid-4">
+  <div class="kpi-card">
+    <div class="kpi-label">Total Risiko Terbuka</div>
+    <div class="kpi-value">{{ data.summary.total_risks }}</div>
+    <div class="kpi-meta">Sumber: {{ "Izhar Risk Engine" if data.risk_source == "izhar_risk_engine" else "Auto Derived" }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">CISA KEV Matches</div>
+    <div class="kpi-value text-critical">{{ data.summary.kev_count }}</div>
+    <div class="kpi-meta">Known Exploited Vulnerabilities</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Critical Severity</div>
+    <div class="kpi-value text-fail">{{ data.summary.critical_count }}</div>
+    <div class="kpi-meta">{{ data.summary.high_count }} risiko tingkat High</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Skor CVSS Tertinggi</div>
+    <div class="kpi-value text-critical">{{ "%.1f"|format(data.summary.max_cvss) }}</div>
+    <div class="kpi-meta">Skala CVSS v3.1 (0.0 &ndash; 10.0)</div>
+  </div>
+</section>
+
+<section class="card filter-card">
+  <form method="GET" action="{{ url_for('risks_view') }}" class="filter-form">
+    <div class="form-group">
+      <label for="severity">Severity</label>
+      <select id="severity" name="severity">
+        <option value="ALL" {% if filters.severity == 'ALL' %}selected{% endif %}>Semua Severity</option>
+        <option value="CRITICAL" {% if filters.severity == 'CRITICAL' %}selected{% endif %}>CRITICAL</option>
+        <option value="HIGH" {% if filters.severity == 'HIGH' %}selected{% endif %}>HIGH</option>
+        <option value="MEDIUM" {% if filters.severity == 'MEDIUM' %}selected{% endif %}>MEDIUM</option>
+      </select>
+    </div>
+
+    <div class="form-group checkbox-group">
+      <label class="checkbox-label">
+        <input type="checkbox" name="kev_only" value="true" {% if filters.kev_only %}checked{% endif %} />
+        <span>Hanya yang terdaftar di CISA KEV Catalog</span>
+      </label>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Filter</button>
+      <a href="{{ url_for('risks_view') }}" class="btn btn-secondary">Reset</a>
+    </div>
+  </form>
+</section>
+
+<section class="risk-stack">
+  {% for risk in data.risks %}
+  <article id="risk-{{ risk.rule_id }}" class="card risk-card">
+    <div class="risk-head">
+      <div class="risk-title-wrap">
+        <span class="rank-pill rank-lg">#{{ risk.priority_rank }}</span>
+        <div>
+          <div class="risk-badges">
+            <span class="badge badge-sev-{{ risk.severity|lower }}">{{ risk.severity }}</span>
+            <span class="chip">{{ risk.priority_level }}</span>
+            <span class="rule-id">{{ risk.rule_id }}</span>
+            {% if risk.cisa_kev %}
+              <span class="badge badge-kev">CISA KEV · {{ risk.related_cve }}</span>
+            {% elif risk.related_cve and risk.related_cve != '-' %}
+              <span class="chip">{{ risk.related_cve }}</span>
+            {% endif %}
+          </div>
+          <h2 class="risk-title">{{ risk.title }}</h2>
+        </div>
+      </div>
+
+      <div class="cvss-box">
+        <div class="cvss-label">CVSS v3.1</div>
+        <div class="cvss-score {% if risk.cvss_score >= 9.0 %}text-critical{% elif risk.cvss_score >= 7.0 %}text-fail{% else %}text-warn{% endif %}">
+          {{ "%.1f"|format(risk.cvss_score) }}
+        </div>
+        <div class="cvss-vector">{{ risk.cvss_vector }}</div>
+      </div>
+    </div>
+
+    <p class="risk-desc">{{ risk.risk_description }}</p>
+
+    <div class="affected-row">
+      <span class="diff-label">Server Terdampak ({{ risk.affected_servers|length }}):</span>
+      <div class="chip-group">
+        {% for srv in risk.affected_servers %}
+        <a href="{{ url_for('audit_details', hostname=srv, status='FAIL') }}" class="chip chip-link">{{ srv }}</a>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="remediation-box">
+      <div class="remediation-head">
+        <div>
+          <strong>Rekomendasi Perbaikan:</strong> {{ risk.fix_summary }}
+        </div>
+        <span class="chip">Estimasi: {{ risk.estimated_effort }}</span>
+      </div>
+
+      {% if risk.fix_steps %}
+      <ol class="fix-steps">
+        {% for step in risk.fix_steps %}
+        <li>{{ step }}</li>
+        {% endfor %}
+      </ol>
+      {% endif %}
+
+      {% if risk.remediation_command %}
+      <div class="cmd-wrap">
+        <code class="cmd-code">{{ risk.remediation_command }}</code>
+        <button type="button" class="btn btn-sm btn-secondary copy-cmd-btn" data-command="{{ risk.remediation_command }}">
+          Copy Command
+        </button>
+      </div>
+      {% endif %}
+    </div>
+  </article>
+  {% else %}
+  <div class="card empty-state">Tidak ada risiko perbaikan yang cocok dengan filter.</div>
+  {% endfor %}
+</section>
+{% endblock %}

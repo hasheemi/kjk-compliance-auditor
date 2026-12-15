@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+
+{% block title %}Overview{% endblock %}
+{% block page_title %}Compliance Overview{% endblock %}
+{% block page_subtitle %}Ringkasan kepatuhan keamanan seluruh server Ubuntu target audit{% endblock %}
+
+{% block content %}
+{% set kpis = data.kpis %}
+
+<section class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Total Server</div>
+    <div class="kpi-value">{{ kpis.total_servers }}</div>
+    <div class="kpi-meta">
+      <span class="text-pass">{{ kpis.classification_counts.compliant }} Compliant</span> ·
+      <span class="text-warn">{{ kpis.classification_counts.partially_compliant }} Partial</span> ·
+      <span class="text-fail">{{ kpis.classification_counts.non_compliant }} Non-Comp</span>
+    </div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-label">Rata-rata Compliance Score</div>
+    <div class="kpi-value {% if kpis.average_score >= 90 %}text-pass{% elif kpis.average_score >= 60 %}text-warn{% else %}text-fail{% endif %}">
+      {{ "%.2f"|format(kpis.average_score) }}%
+    </div>
+    <div class="kpi-meta">Sumber: {{ "Izhar Scoring Engine" if data.scoring_source == "izhar_scoring_engine" else "Auto Fallback" }}</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-label">Total Rule PASS</div>
+    <div class="kpi-value text-pass">{{ kpis.total_pass }}</div>
+    <div class="kpi-meta">Dari {{ kpis.total_checks }} total pemeriksaan rule</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-label">Total Rule FAIL</div>
+    <div class="kpi-value text-fail">{{ kpis.total_fail }}</div>
+    <div class="kpi-meta">
+      {{ kpis.fail_by_severity.CRITICAL }} Critical · {{ kpis.fail_by_severity.HIGH }} High · {{ kpis.fail_by_severity.MEDIUM }} Med
+    </div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-label">Active Alerts &amp; Drift</div>
+    <div class="kpi-value text-warn">{{ kpis.unacknowledged_alerts }}</div>
+    <div class="kpi-meta">{{ kpis.drift_alerts }} configuration drift (PASS &rarr; FAIL)</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-label">Risiko CISA KEV</div>
+    <div class="kpi-value text-critical">{{ kpis.kev_risks }}</div>
+    <div class="kpi-meta">Pelanggaran terkait katalog kerentanan aktif</div>
+  </div>
+</section>
+
+<section class="two-col-grid">
+  <div class="card">
+    <div class="card-header">
+      <h2>Distribusi Hasil Pemeriksaan (PASS vs FAIL)</h2>
+      <span class="chip">{{ kpis.total_checks }} Checks</span>
+    </div>
+    <div class="donut-layout">
+      {% set pass_pct = (kpis.total_pass / kpis.total_checks * 100) if kpis.total_checks > 0 else 0 %}
+      {% set circumference = 314.16 %}
+      {% set pass_len = (pass_pct / 100.0) * circumference %}
+      <svg class="donut-svg" viewBox="0 0 120 120" width="148" height="148" aria-label="Grafik rasio PASS dan FAIL">
+        <circle cx="60" cy="60" r="50" fill="none" stroke="#263147" stroke-width="14"></circle>
+        <circle cx="60" cy="60" r="50" fill="none" stroke="#ef4444" stroke-width="14"
+                stroke-dasharray="{{ circumference }} 0" transform="rotate(-90 60 60)"></circle>
+        <circle cx="60" cy="60" r="50" fill="none" stroke="#10b981" stroke-width="14"
+                stroke-dasharray="{{ "%.2f"|format(pass_len) }} {{ "%.2f"|format(circumference) }}"
+                transform="rotate(-90 60 60)"></circle>
+        <text x="60" y="57" text-anchor="middle" class="donut-pct">{{ "%.0f"|format(pass_pct) }}%</text>
+        <text x="60" y="73" text-anchor="middle" class="donut-lbl">PASS RATE</text>
+      </svg>
+
+      <div class="severity-bars">
+        <div class="sev-row">
+          <span>PASS Rules</span>
+          <strong class="text-pass">{{ kpis.total_pass }}</strong>
+        </div>
+        <div class="sev-row">
+          <span>FAIL — Critical</span>
+          <strong class="text-critical">{{ kpis.fail_by_severity.CRITICAL }}</strong>
+        </div>
+        <div class="sev-row">
+          <span>FAIL — High</span>
+          <strong class="text-fail">{{ kpis.fail_by_severity.HIGH }}</strong>
+        </div>
+        <div class="sev-row">
+          <span>FAIL — Medium</span>
+          <strong class="text-warn">{{ kpis.fail_by_severity.MEDIUM }}</strong>
+        </div>
+        <div class="sev-row">
+          <span>FAIL — Low</span>
+          <strong class="text-muted">{{ kpis.fail_by_severity.LOW }}</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2>Tren Compliance Score (Audit History)</h2>
+      <a href="{{ url_for('alerts_view') }}" class="link-action">Lihat Riwayat &rarr;</a>
+    </div>
+    {% if data.audit_history %}
+    {% set hist = data.audit_history %}
+    {% set count = hist|length %}
+    <div class="trend-chart-wrap">
+      <svg class="trend-svg" viewBox="0 0 420 155" preserveAspectRatio="none" aria-label="Grafik tren compliance score">
+        <line x1="46" y1="20" x2="404" y2="20" class="grid-line"></line>
+        <line x1="46" y1="70" x2="404" y2="70" class="grid-line"></line>
+        <line x1="46" y1="120" x2="404" y2="120" class="grid-line"></line>
+        <text x="4" y="24" class="axis-lbl">100%</text>
+        <text x="10" y="74" class="axis-lbl">50%</text>
+        <text x="16" y="124" class="axis-lbl">0%</text>
+
+        <polyline fill="none" stroke="#38bdf8" stroke-width="2.5"
+          points="{% for h in hist %}{% set x = 66 + ((loop.index0 * 320) / (count - 1 if count > 1 else 1)) %}{% set y = 120 - (h.average_score * 1.0) %}{{ "%.1f"|format(x) }},{{ "%.1f"|format(y) }} {% endfor %}"/>
+
+        {% for h in hist %}
+          {% set x = 66 + ((loop.index0 * 320) / (count - 1 if count > 1 else 1)) %}
+          {% set y = 120 - (h.average_score * 1.0) %}
+          <circle cx="{{ "%.1f"|format(x) }}" cy="{{ "%.1f"|format(y) }}" r="4.5" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5"></circle>
+          <text x="{{ "%.1f"|format(x) }}" y="{{ "%.1f"|format(y - 9 if y > 26 else y + 17) }}" text-anchor="middle" class="point-lbl">{{ "%.1f"|format(h.average_score) }}%</text>
+          <text x="{{ "%.1f"|format(x) }}" y="142" text-anchor="middle" class="axis-lbl">{{ h.timestamp[11:16] if h.timestamp|length >= 16 else h.audit_id }}</text>
+        {% endfor %}
+      </svg>
+    </div>
+    {% else %}
+    <div class="empty-state">Belum ada data audit_history.json dari Sultan (Person E).</div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <h2>Daftar Server &amp; Compliance Score</h2>
+    <a href="{{ url_for('audit_details') }}" class="link-action">Buka Semua Audit Details &rarr;</a>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Hostname</th>
+          <th>IP &amp; Peran</th>
+          <th>PASS</th>
+          <th>FAIL</th>
+          <th>Compliance Score</th>
+          <th>Klasifikasi</th>
+          <th>Drift / Alert</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for srv in data.servers %}
+        <tr>
+          <td>
+            <div class="cell-primary">{{ srv.hostname }}</div>
+            <div class="cell-sub">{{ srv.os }} · {{ srv.environment }}</div>
+          </td>
+          <td>
+            <code class="code-chip">{{ srv.ip_address }}</code>
+            <div class="cell-sub">{{ srv.role }}</div>
+          </td>
+          <td><span class="badge badge-pass">{{ srv.passed_rules }} PASS</span></td>
+          <td><span class="badge {% if srv.failed_rules > 0 %}badge-fail{% else %}badge-neutral{% endif %}">{{ srv.failed_rules }} FAIL</span></td>
+          <td>
+            <div class="score-cell">
+              <div class="progress-track">
+                <div class="progress-fill fill-{{ srv.classification }}" style="width: {{ srv.compliance_score }}%;"></div>
+              </div>
+              <span class="score-num">{{ "%.1f"|format(srv.compliance_score) }}%</span>
+            </div>
+          </td>
+          <td>
+            <span class="badge badge-{{ srv.classification }}">{{ srv.classification_label }}</span>
+          </td>
+          <td>
+            {% if srv.drift_count > 0 %}
+              <span class="badge badge-critical">{{ srv.drift_count }} Drift</span>
+            {% elif srv.active_alerts > 0 %}
+              <span class="badge badge-high">{{ srv.active_alerts }} Alert</span>
+            {% else %}
+              <span class="text-muted">Aman</span>
+            {% endif %}
+          </td>
+          <td>
+            <a href="{{ url_for('audit_details', hostname=srv.hostname) }}" class="btn btn-sm btn-secondary">
+              Detail Audit
+            </a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="empty-state">Tidak ada data server ditemukan.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="two-col-grid">
+  <div class="card">
+    <div class="card-header">
+      <h2>Top Prioritas Risiko (CVSS &amp; CISA KEV)</h2>
+      <a href="{{ url_for('risks_view') }}" class="link-action">Semua Risiko &rarr;</a>
+    </div>
+    <div class="compact-list">
+      {% for risk in data.top_risks %}
+      <div class="compact-item">
+        <div class="compact-top">
+          <span class="rank-pill">#{{ risk.priority_rank }}</span>
+          <strong>{{ risk.rule_id }}</strong> — {{ risk.title }}
+          {% if risk.cisa_kev %}<span class="badge badge-kev">CISA KEV</span>{% endif %}
+        </div>
+        <div class="compact-meta">
+          <span class="badge badge-sev-{{ risk.severity|lower }}">{{ risk.severity }}</span>
+          <span>CVSS {{ "%.1f"|format(risk.cvss_score) }}</span>
+          <span>{{ risk.affected_servers|length }} server terdampak</span>
+        </div>
+      </div>
+      {% else %}
+      <div class="empty-state">Tidak ada risiko aktif.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2>Status Integrasi Modul Tim (Person A &ndash; E)</h2>
+      <span class="chip">{{ data.module_health.loaded_count }}/{{ data.module_health.total_modules }} Loaded</span>
+    </div>
+    <div class="compact-list">
+      {% for mod in data.module_health.modules %}
+      <div class="module-row">
+        <div>
+          <div class="cell-primary">{{ mod.filename }}</div>
+          <div class="cell-sub">{{ mod.owner }} · {{ mod.module }}</div>
+        </div>
+        <div class="module-status-right">
+          {% if mod.status == 'loaded' %}
+            <span class="badge badge-pass">LOADED ({{ mod.record_count }})</span>
+          {% elif mod.status == 'missing' %}
+            <span class="badge badge-warn">MISSING</span>
+          {% else %}
+            <span class="badge badge-fail">ERROR</span>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-15T14:00:12Z",
+  "summary": {
+    "total_servers": 1,
+    "average_score": 50.0,
+    "total_pass": 2,
+    "total_fail": 2,
+    "total_error": 0
+  },
+  "servers": [
+    {
+      "server_id": "vm-kjk-01",
+      "hostname": "kelompok3-kjk-104749",
+      "total_rules": 4,
+      "passed_rules": 2,
+      "failed_rules": 2,
+      "error_rules": 0,
+      "weighted_score": 50.0,
+      "compliance_score": 50.0,
+      "classification": "non_compliant",
+      "timestamp": "2026-12-15T14:00:12Z"
+    }
+  ]
+}

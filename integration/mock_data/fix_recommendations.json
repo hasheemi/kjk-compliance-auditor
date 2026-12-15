@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-15T14:00:13Z",
+  "recommendations": [
+    {
+      "rule_id": "SSH-001",
+      "remediation_ref": "FIX-SSH-001",
+      "summary": "Pulihkan PermitRootLogin no pada /etc/ssh/sshd_config.d/00-compliance.conf",
+      "estimated_effort": "2 menit",
+      "steps": [
+        "Pastikan akses SSH key user admin tetap aktif (PubkeyAuthentication yes).",
+        "Pulihkan /etc/ssh/sshd_config.d/00-compliance.conf dengan PermitRootLogin no.",
+        "Validasi sintaks menggunakan sudo sshd -t lalu reload layanan ssh."
+      ],
+      "remediation_command": "sudo bash /opt/compliance-auditor/server_config/apply-compliant.sh"
+    },
+    {
+      "rule_id": "SSH-002",
+      "remediation_ref": "FIX-SSH-002",
+      "summary": "Nonaktifkan PasswordAuthentication & KbdInteractiveAuthentication",
+      "estimated_effort": "2 menit",
+      "steps": [
+        "Set PasswordAuthentication no dan KbdInteractiveAuthentication no di /etc/ssh/sshd_config.d/00-compliance.conf.",
+        "Validasi dengan sudo sshd -t lalu reload ssh."
+      ],
+      "remediation_command": "sudo bash /opt/compliance-auditor/server_config/apply-compliant.sh"
+    },
+    {
+      "rule_id": "SUDO-001",
+      "remediation_ref": "FIX-SUDO-001",
+      "summary": "Batasi anggota grup sudo dan sudoers hanya pada administrator terdaftar [admin]",
+      "estimated_effort": "3 menit",
+      "steps": [
+        "Hapus file sudoers uji tidak sah (/etc/sudoers.d/99-test-developer).",
+        "Pastikan anggota grup sudo hanya [admin] via getent group sudo."
+      ],
+      "remediation_command": "sudo rm -f /etc/sudoers.d/99-test-developer && sudo visudo -cf /etc/sudoers && getent group sudo"
+    },
+    {
+      "rule_id": "PORT-001",
+      "remediation_ref": "FIX-PORT-001",
+      "summary": "Hentikan layanan non-allowlist (open-8080.service) agar hanya port [22] yang listen publik",
+      "estimated_effort": "2 menit",
+      "steps": [
+        "Hentikan dan nonaktifkan open-8080.service.",
+        "Pastikan layanan dashboard hanya bind ke loopback 127.0.0.1:8000.",
+        "Verifikasi ulang dengan ss -H -ltn."
+      ],
+      "remediation_command": "sudo systemctl disable --now open-8080.service && sudo rm -f /etc/systemd/system/open-8080.service && sudo systemctl daemon-reload && ss -H -ltn"
+    }
+  ]
+}
