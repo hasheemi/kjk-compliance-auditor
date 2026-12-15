@@ -1,0 +1,25 @@
+[Unit]
+Description=Compliance Auditor Dashboard (KJK Kelompok 3 — Loopback Only)
+After=network.target
+
+[Service]
+Type=simple
+User=compliance
+Group=compliance
+WorkingDirectory=/opt/compliance-auditor
+Environment=DATA_MODE=live
+Environment=DATA_DIR=/opt/compliance-auditor/data
+Environment=DASHBOARD_HOST=127.0.0.1
+Environment=DASHBOARD_PORT=8000
+EnvironmentFile=-/opt/compliance-auditor/.env
+ExecStart=/opt/compliance-auditor/venv/bin/gunicorn --workers 2 --threads 2 --bind 127.0.0.1:8000 --timeout 120 "dashboard.app:create_app()"
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadOnlyPaths=/opt/compliance-auditor
+ReadWritePaths=/opt/compliance-auditor/logs
+
+[Install]
+WantedBy=multi-user.target

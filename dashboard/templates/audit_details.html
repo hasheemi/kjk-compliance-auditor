@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+
+{% block title %}Audit Details{% endblock %}
+{% block page_title %}Audit Details{% endblock %}
+{% block page_subtitle %}Hasil pemeriksaan konfigurasi keamanan (Expected vs Actual) per server{% endblock %}
+
+{% block content %}
+<section class="card filter-card">
+  <form method="GET" action="{{ url_for('audit_details') }}" class="filter-form">
+    <div class="form-group">
+      <label for="hostname">Server</label>
+      <select id="hostname" name="hostname">
+        <option value="ALL" {% if filters.hostname == 'ALL' %}selected{% endif %}>Semua Server</option>
+        {% for host in data.hostnames %}
+        <option value="{{ host }}" {% if filters.hostname == host %}selected{% endif %}>{{ host }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="status">Status</label>
+      <select id="status" name="status">
+        <option value="ALL" {% if filters.status == 'ALL' %}selected{% endif %}>Semua Status</option>
+        <option value="FAIL" {% if filters.status == 'FAIL' %}selected{% endif %}>FAIL Only</option>
+        <option value="ERROR" {% if filters.status == 'ERROR' %}selected{% endif %}>ERROR Only</option>
+        <option value="PASS" {% if filters.status == 'PASS' %}selected{% endif %}>PASS Only</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="severity">Severity</label>
+      <select id="severity" name="severity">
+        <option value="ALL" {% if filters.severity == 'ALL' %}selected{% endif %}>Semua Severity</option>
+        <option value="CRITICAL" {% if filters.severity == 'CRITICAL' %}selected{% endif %}>CRITICAL</option>
+        <option value="HIGH" {% if filters.severity == 'HIGH' %}selected{% endif %}>HIGH</option>
+        <option value="MEDIUM" {% if filters.severity == 'MEDIUM' %}selected{% endif %}>MEDIUM</option>
+        <option value="LOW" {% if filters.severity == 'LOW' %}selected{% endif %}>LOW</option>
+      </select>
+    </div>
+
+    <div class="form-group form-grow">
+      <label for="q">Cari Rule / Nilai</label>
+      <input id="q" name="q" type="text" value="{{ filters.q }}" placeholder="Mis. SSH-001, PermitRootLogin, port 2375..." />
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Terapkan</button>
+      <a href="{{ url_for('audit_details') }}" class="btn btn-secondary">Reset</a>
+    </div>
+  </form>
+</section>
+
+{% if data.selected_server_info %}
+{% set srv = data.selected_server_info %}
+<section class="server-banner">
+  <div>
+    <strong>{{ srv.hostname }}</strong>
+    <span class="chip">{{ srv.role }}</span>
+    <span class="chip">{{ srv.os }}</span>
+  </div>
+  <div class="server-banner-meta">
+    IP Internal: <code class="code-chip">{{ srv.ip_address }}</code>
+    {% if srv.public_ip %} · IP Publik: <code class="code-chip">{{ srv.public_ip }}</code>{% endif %}
+    · Audit User: <code class="code-chip">{{ srv.audit_user }}</code>
+  </div>
+</section>
+{% endif %}
+
+<section class="summary-strip">
+  <div class="strip-item">Menampilkan: <strong>{{ data.summary.total }}</strong> aturan</div>
+  <div class="strip-item text-pass">PASS: <strong>{{ data.summary.pass }}</strong></div>
+  <div class="strip-item text-fail">FAIL: <strong>{{ data.summary.fail }}</strong></div>
+  <div class="strip-item">Compliance Rate: <strong>{{ "%.1f"|format(data.summary.compliance_rate) }}%</strong></div>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <h2>Tabel Pemeriksaan Rule</h2>
+    <a href="{{ url_for('api_export_audit_csv', hostname=filters.hostname) }}" class="link-action">Download CSV &darr;</a>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Server</th>
+          <th>Rule &amp; Deskripsi</th>
+          <th>Severity</th>
+          <th>Expected Value</th>
+          <th>Actual Value</th>
+          <th>Status</th>
+          <th>Timestamp</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in data.results %}
+        <tr class="{% if row.status == 'FAIL' %}row-fail{% endif %}">
+          <td>
+            <div class="cell-primary">{{ row.hostname }}</div>
+            <div class="cell-sub">{{ row.ip_address }}</div>
+          </td>
+          <td>
+            <div class="cell-primary">
+              <span class="rule-id">{{ row.rule_id }}</span> {{ row.title }}
+            </div>
+            <div class="cell-sub">{{ row.description }}</div>
+            {% if row.status == 'FAIL' and row.remediation_summary %}
+            <div class="inline-fix">
+              Rekomendasi: {{ row.remediation_summary }}
+              <a href="{{ url_for('risks_view') }}#risk-{{ row.rule_id }}" class="link-action">Lihat Fix &rarr;</a>
+            </div>
+            {% endif %}
+          </td>
+          <td>
+            <span class="badge badge-sev-{{ row.severity|lower }}">{{ row.severity }}</span>
+          </td>
+          <td><code class="code-block">{{ row.expected_value }}</code></td>
+          <td>
+            <code class="code-block {% if row.status == 'FAIL' %}code-fail{% else %}code-pass{% endif %}">
+              {{ row.actual_value }}
+            </code>
+          </td>
+          <td>
+            <span class="badge {% if row.status == 'PASS' %}badge-pass{% elif row.status == 'ERROR' %}badge-critical{% else %}badge-fail{% endif %}">
+              {{ row.status }}
+            </span>
+          </td>
+          <td class="cell-sub">{{ row.timestamp }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="empty-state">Tidak ada hasil pemeriksaan yang cocok dengan filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

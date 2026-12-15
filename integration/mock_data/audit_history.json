@@ -1,0 +1,49 @@
+{
+  "schema_version": "1.0",
+  "history": [
+    {
+      "audit_id": "audit-20261215-1100",
+      "timestamp": "2026-12-15T11:00:10Z",
+      "average_score": 100.0,
+      "total_pass": 4,
+      "total_fail": 0,
+      "drift_count": 0,
+      "server_scores": {
+        "kelompok3-kjk-104749": 100.0
+      }
+    },
+    {
+      "audit_id": "audit-20261215-1200",
+      "timestamp": "2026-12-15T12:00:10Z",
+      "average_score": 79.41,
+      "total_pass": 3,
+      "total_fail": 1,
+      "drift_count": 1,
+      "server_scores": {
+        "kelompok3-kjk-104749": 79.41
+      }
+    },
+    {
+      "audit_id": "audit-20261215-1300",
+      "timestamp": "2026-12-15T13:00:12Z",
+      "average_score": 100.0,
+      "total_pass": 4,
+      "total_fail": 0,
+      "drift_count": 0,
+      "server_scores": {
+        "kelompok3-kjk-104749": 100.0
+      }
+    },
+    {
+      "audit_id": "audit-20261215-1400",
+      "timestamp": "2026-12-15T14:00:12Z",
+      "average_score": 50.0,
+      "total_pass": 2,
+      "total_fail": 2,
+      "drift_count": 2,
+      "server_scores": {
+        "kelompok3-kjk-104749": 50.0
+      }
+    }
+  ]
+}

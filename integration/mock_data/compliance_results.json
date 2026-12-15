@@ -1,0 +1,44 @@
+{
+  "schema_version": "1.0",
+  "audit_id": "audit-20261215-1400",
+  "generated_at": "2026-12-15T14:00:10Z",
+  "scenario": "demo (SSH-001 + PORT-001 FAIL)",
+  "results": [
+    {
+      "server_id": "vm-kjk-01",
+      "hostname": "kelompok3-kjk-104749",
+      "rule_id": "SSH-001",
+      "actual_value": "yes",
+      "expected_value": "no",
+      "status": "FAIL",
+      "timestamp": "2026-12-15T14:00:08Z"
+    },
+    {
+      "server_id": "vm-kjk-01",
+      "hostname": "kelompok3-kjk-104749",
+      "rule_id": "SSH-002",
+      "actual_value": "no",
+      "expected_value": "no",
+      "status": "PASS",
+      "timestamp": "2026-12-15T14:00:08Z"
+    },
+    {
+      "server_id": "vm-kjk-01",
+      "hostname": "kelompok3-kjk-104749",
+      "rule_id": "SUDO-001",
+      "actual_value": ["admin"],
+      "expected_value": ["admin"],
+      "status": "PASS",
+      "timestamp": "2026-12-15T14:00:09Z"
+    },
+    {
+      "server_id": "vm-kjk-01",
+      "hostname": "kelompok3-kjk-104749",
+      "rule_id": "PORT-001",
+      "actual_value": [22, 8080],
+      "expected_value": [22],
+      "status": "FAIL",
+      "timestamp": "2026-12-15T14:00:10Z"
+    }
+  ]
+}

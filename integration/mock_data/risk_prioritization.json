@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-15T14:00:13Z",
+  "prioritized_risks": [
+    {
+      "priority_rank": 1,
+      "rule_id": "SSH-001",
+      "remediation_ref": "FIX-SSH-001",
+      "title": "Root SSH login disabled (Pelanggaran: PermitRootLogin yes)",
+      "category": "ssh",
+      "severity": "CRITICAL",
+      "cvss_score": 9.8,
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "cisa_kev": true,
+      "related_cve": "CVE-2024-6387",
+      "priority_level": "P1 - Immediate",
+      "affected_servers": ["kelompok3-kjk-104749"],
+      "risk_description": "PermitRootLogin bernilai yes pada /etc/ssh/sshd_config.d/00-compliance.conf membuka permukaan serangan langsung terhadap akun root melalui OpenSSH."
+    },
+    {
+      "priority_rank": 2,
+      "rule_id": "PORT-001",
+      "remediation_ref": "FIX-PORT-001",
+      "title": "Open TCP ports match allowlist (Port tidak sah: 8080)",
+      "category": "network",
+      "severity": "HIGH",
+      "cvss_score": 7.5,
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      "cisa_kev": false,
+      "related_cve": "CWE-284",
+      "priority_level": "P2 - Urgent",
+      "affected_servers": ["kelompok3-kjk-104749"],
+      "risk_description": "Port TCP non-loopback 8080 (open-8080.service) aktif di luar allowlist [22], melanggar prinsip minimal attack surface."
+    }
+  ]
+}

@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+
+{% block title %}Alerts &amp; Drift{% endblock %}
+{% block page_title %}Alerts &amp; Configuration Drift{% endblock %}
+{% block page_subtitle %}Deteksi perubahan konfigurasi (PASS &rarr; FAIL), pelanggaran keamanan, dan riwayat audit berkala{% endblock %}
+
+{% block content %}
+<section class="kpi-grid kpi-grid-4">
+  <div class="kpi-card">
+    <div class="kpi-label">Total Alerts</div>
+    <div class="kpi-value">{{ data.summary.total_alerts }}</div>
+    <div class="kpi-meta">Dari alert_logs.json (Sultan)</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Configuration Drift</div>
+    <div class="kpi-value text-critical">{{ data.summary.drift_count }}</div>
+    <div class="kpi-meta">Perubahan status PASS &rarr; FAIL</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Critical &amp; High</div>
+    <div class="kpi-value text-fail">{{ data.summary.critical_high_count }}</div>
+    <div class="kpi-meta">Perlu tindak lanjut cepat</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Belum Di-acknowledge</div>
+    <div class="kpi-value text-warn">{{ data.summary.unacknowledged_count }}</div>
+    <div class="kpi-meta">Alert aktif menunggu respon</div>
+  </div>
+</section>
+
+<section class="card filter-card">
+  <form method="GET" action="{{ url_for('alerts_view') }}" class="filter-form">
+    <div class="form-group">
+      <label for="hostname">Server</label>
+      <select id="hostname" name="hostname">
+        <option value="ALL" {% if filters.hostname == 'ALL' %}selected{% endif %}>Semua Server</option>
+        {% for host in data.hostnames %}
+        <option value="{{ host }}" {% if filters.hostname == host %}selected{% endif %}>{{ host }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="severity">Severity</label>
+      <select id="severity" name="severity">
+        <option value="ALL" {% if filters.severity == 'ALL' %}selected{% endif %}>Semua Severity</option>
+        <option value="CRITICAL" {% if filters.severity == 'CRITICAL' %}selected{% endif %}>CRITICAL</option>
+        <option value="HIGH" {% if filters.severity == 'HIGH' %}selected{% endif %}>HIGH</option>
+        <option value="MEDIUM" {% if filters.severity == 'MEDIUM' %}selected{% endif %}>MEDIUM</option>
+      </select>
+    </div>
+
+    <div class="form-group checkbox-group">
+      <label class="checkbox-label">
+        <input type="checkbox" name="drift_only" value="true" {% if filters.drift_only %}checked{% endif %} />
+        <span>Hanya Configuration Drift (PASS &rarr; FAIL)</span>
+      </label>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Filter</button>
+      <a href="{{ url_for('alerts_view') }}" class="btn btn-secondary">Reset</a>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <h2>Daftar Alert &amp; Pelanggaran ({{ data.summary.filtered_count }})</h2>
+  </div>
+  <div class="alert-list">
+    {% for alert in data.alerts %}
+    <article class="alert-card {% if alert.is_drift %}alert-drift{% elif alert.is_recovery %}alert-recovery{% endif %}">
+      <div class="alert-card-head">
+        <div class="alert-tags">
+          <span class="badge badge-sev-{{ alert.severity|lower }}">{{ alert.severity }}</span>
+          {% if alert.is_drift %}
+            <span class="badge badge-kev">DRIFT: {{ alert.previous_status }} &rarr; {{ alert.current_status }}</span>
+          {% elif alert.is_recovery %}
+            <span class="badge badge-pass">RECOVERY: {{ alert.previous_status }} &rarr; {{ alert.current_status }}</span>
+          {% else %}
+            <span class="badge badge-neutral">{{ alert.alert_type }}</span>
+          {% endif %}
+          <span class="rule-id">{{ alert.rule_id }}</span>
+          <strong>{{ alert.hostname }}</strong>
+        </div>
+        <div class="alert-time">
+          {{ alert.timestamp }}
+          {% if alert.resolved %}
+            <span class="badge badge-pass">Resolved</span>
+          {% elif alert.acknowledged %}
+            <span class="chip">Acknowledged</span>
+          {% else %}
+            <span class="badge badge-warn">Open</span>
+          {% endif %}
+        </div>
+      </div>
+
+      <p class="alert-desc">{{ alert.description }}</p>
+
+      <div class="drift-diff">
+        <div class="diff-box">
+          <span class="diff-label">Nilai Sebelumnya</span>
+          <code class="code-block">{{ alert.previous_value }}</code>
+        </div>
+        <div class="diff-arrow" aria-hidden="true">&rarr;</div>
+        <div class="diff-box">
+          <span class="diff-label">Nilai Saat Ini</span>
+          <code class="code-block code-fail">{{ alert.current_value }}</code>
+        </div>
+        <div class="diff-actions">
+          <a href="{{ url_for('audit_details', hostname=alert.hostname, status='FAIL') }}" class="btn btn-sm btn-secondary">
+            Inspeksi Server
+          </a>
+          <a href="{{ url_for('risks_view') }}#risk-{{ alert.rule_id }}" class="btn btn-sm btn-primary">
+            Cara Perbaikan
+          </a>
+        </div>
+      </div>
+    </article>
+    {% else %}
+    <div class="empty-state">Tidak ada alert yang sesuai dengan filter.</div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <h2>Riwayat Pemeriksaan Berkala (Audit History)</h2>
+    <span class="chip">{{ data.audit_history|length }} Sesi Audit</span>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Audit ID</th>
+          <th>Timestamp</th>
+          <th>Avg Score</th>
+          <th>PASS / FAIL</th>
+          <th>Drift Terdeteksi</th>
+          <th>Skor Per Server</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for h in data.audit_history %}
+        <tr>
+          <td><code class="code-chip">{{ h.audit_id }}</code></td>
+          <td class="cell-sub">{{ h.timestamp }}</td>
+          <td><strong>{{ "%.2f"|format(h.average_score) }}%</strong></td>
+          <td>
+            <span class="text-pass">{{ h.total_pass }} PASS</span> /
+            <span class="text-fail">{{ h.total_fail }} FAIL</span>
+          </td>
+          <td>
+            {% if h.drift_count > 0 %}
+              <span class="badge badge-critical">{{ h.drift_count }} Drift</span>
+            {% else %}
+              <span class="badge badge-pass">0 Drift</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="mini-scores">
+              {% for srv_name, srv_score in h.server_scores.items() %}
+              <span class="chip">{{ srv_name }}: <strong>{{ "%.0f"|format(srv_score) }}%</strong></span>
+              {% endfor %}
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="empty-state">Belum ada riwayat audit.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
