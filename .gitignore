@@ -18,7 +18,6 @@ kjk-auditor*
 id_*
 
 # Runtime
-data/
 logs/
 *.log
 
