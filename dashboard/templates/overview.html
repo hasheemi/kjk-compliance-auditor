@@ -100,33 +100,109 @@
   </div>
 
   <div class="card">
+    {% set total_runs = data.audit_history|length %}
+    {% set hist = data.audit_history[-10:] if data.audit_history else [] %}
+    {% set count = hist|length %}
     <div class="card-header">
       <h2>Tren Compliance Score (Audit History)</h2>
-      <a href="{{ url_for('alerts_view') }}" class="link-action">Lihat Riwayat &rarr;</a>
+      <div class="card-header-actions">
+        {% if total_runs > 10 %}
+        <span class="chip">10 Terbaru / {{ total_runs }} Sesi</span>
+        {% elif total_runs > 0 %}
+        <span class="chip">{{ total_runs }} Sesi</span>
+        {% endif %}
+        <a href="{{ url_for('alerts_view') }}" class="link-action">Lihat Riwayat &rarr;</a>
+      </div>
     </div>
-    {% if data.audit_history %}
-    {% set hist = data.audit_history %}
-    {% set count = hist|length %}
-    <div class="trend-chart-wrap">
-      <svg class="trend-svg" viewBox="0 0 420 155" preserveAspectRatio="none" aria-label="Grafik tren compliance score">
-        <line x1="46" y1="20" x2="404" y2="20" class="grid-line"></line>
-        <line x1="46" y1="70" x2="404" y2="70" class="grid-line"></line>
-        <line x1="46" y1="120" x2="404" y2="120" class="grid-line"></line>
-        <text x="4" y="24" class="axis-lbl">100%</text>
-        <text x="10" y="74" class="axis-lbl">50%</text>
-        <text x="16" y="124" class="axis-lbl">0%</text>
+    {% if count > 0 %}
+    {% set x_start = 72.0 %}
+    {% set x_end = 528.0 %}
+    {% set y_bottom = 148.0 %}
+    {% set y_scale = 1.2 %}
+    <div class="trend-chart-wrap" id="trendChartWrap">
+      <svg class="trend-svg" viewBox="0 0 560 185" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Grafik tren compliance score {{ count }} sesi audit terbaru">
+        <defs>
+          <linearGradient id="trendAreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28"></stop>
+            <stop offset="75%" stop-color="#38bdf8" stop-opacity="0.06"></stop>
+            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"></stop>
+          </linearGradient>
+        </defs>
 
-        <polyline fill="none" stroke="#38bdf8" stroke-width="2.5"
-          points="{% for h in hist %}{% set x = 66 + ((loop.index0 * 320) / (count - 1 if count > 1 else 1)) %}{% set y = 120 - (h.average_score * 1.0) %}{{ "%.1f"|format(x) }},{{ "%.1f"|format(y) }} {% endfor %}"/>
+        <line x1="56" y1="28" x2="542" y2="28" class="grid-line"></line>
+        <line x1="56" y1="88" x2="542" y2="88" class="grid-line"></line>
+        <line x1="56" y1="148" x2="542" y2="148" class="grid-line grid-line-base"></line>
+
+        <text x="46" y="31.5" text-anchor="end" class="axis-lbl">100%</text>
+        <text x="46" y="91.5" text-anchor="end" class="axis-lbl">50%</text>
+        <text x="46" y="151.5" text-anchor="end" class="axis-lbl">0%</text>
+
+        <line x1="0" y1="28" x2="0" y2="148" class="trend-hover-guide" id="trendHoverGuide"></line>
+
+        {% if count > 1 %}
+          {% set ns = namespace(line_pts=[], first_x=x_start, last_x=x_end) %}
+          {% for h in hist %}
+            {% set score = [0.0, [100.0, h.average_score|float]|min]|max %}
+            {% set px = x_start + ((loop.index0 * (x_end - x_start)) / (count - 1)) %}
+            {% set py = y_bottom - (score * y_scale) %}
+            {% set _ = ns.line_pts.append("%.1f,%.1f"|format(px, py)) %}
+            {% if loop.first %}{% set ns.first_x = px %}{% endif %}
+            {% if loop.last %}{% set ns.last_x = px %}{% endif %}
+          {% endfor %}
+          {% set points_str = ns.line_pts|join(' ') %}
+          <polygon class="trend-area" fill="url(#trendAreaGrad)"
+            points="{{ "%.1f"|format(ns.first_x) }},148.0 {{ points_str }} {{ "%.1f"|format(ns.last_x) }},148.0"></polygon>
+          <polyline class="trend-line" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
+            points="{{ points_str }}"></polyline>
+        {% endif %}
 
         {% for h in hist %}
-          {% set x = 66 + ((loop.index0 * 320) / (count - 1 if count > 1 else 1)) %}
-          {% set y = 120 - (h.average_score * 1.0) %}
-          <circle cx="{{ "%.1f"|format(x) }}" cy="{{ "%.1f"|format(y) }}" r="4.5" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5"></circle>
-          <text x="{{ "%.1f"|format(x) }}" y="{{ "%.1f"|format(y - 9 if y > 26 else y + 17) }}" text-anchor="middle" class="point-lbl">{{ "%.1f"|format(h.average_score) }}%</text>
-          <text x="{{ "%.1f"|format(x) }}" y="142" text-anchor="middle" class="axis-lbl">{{ h.timestamp[11:16] if h.timestamp|length >= 16 else h.audit_id }}</text>
+          {% set score = [0.0, [100.0, h.average_score|float]|min]|max %}
+          {% set px = ((x_start + x_end) / 2.0) if count == 1 else (x_start + ((loop.index0 * (x_end - x_start)) / (count - 1))) %}
+          {% set py = y_bottom - (score * y_scale) %}
+
+          {% set score_1dp = "%.1f"|format(score) %}
+          {% set score_label = (score_1dp[:-2] if score_1dp.endswith('.0') else score_1dp) ~ '%' %}
+          {% set dot_color = '#10b981' if score >= 90 else ('#f59e0b' if score >= 70 else '#ef4444') %}
+          {% set score_tone = 'pass' if score >= 90 else ('warn' if score >= 70 else 'fail') %}
+
+          {% set curr_r = score|round(1) %}
+          {% set prev_diff = (not loop.first) and (curr_r != ([0.0, [100.0, hist[loop.index0 - 1].average_score|float]|min]|max|round(1))) %}
+          {% set next_drop = (not loop.last) and (([0.0, [100.0, hist[loop.index0 + 1].average_score|float]|min]|max|round(1)) < curr_r) %}
+          {% set show_score_lbl = loop.first or loop.last or prev_diff or next_drop %}
+
+          {% set short_time = h.timestamp[11:16] if h.timestamp|length >= 16 else h.audit_id[:8] %}
+          {% set show_time_lbl = (count <= 7) or loop.first or loop.last or (loop.index0 % 2 == 0 and loop.index0 != count - 2) %}
+
+          {% if show_time_lbl %}
+          <line x1="{{ "%.1f"|format(px) }}" y1="148" x2="{{ "%.1f"|format(px) }}" y2="153" class="axis-tick"></line>
+          <text x="{{ "%.1f"|format(px) }}" y="168" text-anchor="middle" class="axis-lbl">{{ short_time }}</text>
+          {% endif %}
+
+          {% if show_score_lbl %}
+          <text x="{{ "%.1f"|format(px) }}" y="{{ "%.1f"|format((py + 19) if score >= 90 else (py - 11)) }}" text-anchor="middle" class="point-lbl point-lbl-{{ score_tone }}">{{ score_label }}</text>
+          {% endif %}
+
+          <g class="trend-point-group" data-point-x="{{ "%.1f"|format(px) }}">
+            {% if count == 1 %}
+            <circle cx="{{ "%.1f"|format(px) }}" cy="{{ "%.1f"|format(py) }}" r="10" fill="{{ dot_color }}" fill-opacity="0.16" class="trend-single-halo"></circle>
+            {% endif %}
+            <circle cx="{{ "%.1f"|format(px) }}" cy="{{ "%.1f"|format(py) }}" r="4.5" fill="#0f172a" stroke="{{ dot_color }}" stroke-width="2.5" class="trend-dot"></circle>
+            <circle cx="{{ "%.1f"|format(px) }}" cy="{{ "%.1f"|format(py) }}" r="14" fill="transparent" class="trend-hit"
+              tabindex="0"
+              role="button"
+              aria-label="Audit {{ short_time }}: Skor {{ score_label }}, {{ h.total_pass }} PASS, {{ h.total_fail }} FAIL, {{ h.drift_count }} Drift"
+              data-audit-time="{{ h.timestamp if h.timestamp else h.audit_id }}"
+              data-audit-score="{{ score_label }}"
+              data-audit-pass="{{ h.total_pass }}"
+              data-audit-fail="{{ h.total_fail }}"
+              data-audit-drift="{{ h.drift_count }}">
+              <title>{{ h.timestamp if h.timestamp else h.audit_id }} — Score {{ score_label }} ({{ h.total_pass }} PASS, {{ h.total_fail }} FAIL, {{ h.drift_count }} Drift)</title>
+            </circle>
+          </g>
         {% endfor %}
       </svg>
+      <div class="trend-tooltip hidden" id="trendTooltip" role="tooltip" aria-hidden="true"></div>
     </div>
     {% else %}
     <div class="empty-state">Belum ada data audit_history.json dari Sultan (Person E).</div>
